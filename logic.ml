@@ -1,0 +1,130 @@
+(* In this code 'n s are like members of nat. We use GADT to validate formulas correctness *)
+open Nat
+open Formulas
+
+module type Theory = sig
+    module L : Language
+    module F : module type of Formulas(L)
+    type axiom
+    val axiom : axiom -> F.cformula
+end
+
+module Logic (T : Theory) = struct
+    module L = T.L
+    module F = T.F
+    type theorem = F.cformula
+
+    (* TODO: Efficient environment *)
+    type 'm env = (string * 'm F.formula) list * (string * 'm) list
+    and env_any = Z : 'm env -> env_any
+  
+    and 'm proof = 'm proof_tactic
+    and _ proof_tactic = 
+    | Theorem    of theorem
+    | Hole       : 'm env * 'm F.formula -> 'm proof_tactic
+    | Generalize : string * 'm s proof -> 'm proof_tactic
+    | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
+    | ImpI       : 'm proof -> 'm proof_tactic
+    | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
+    | BotE       : 'm proof -> 'm proof_tactic
+    
+    let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
+    (* TODO: Name collisions *)
+    let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
+      let (xs, ys) = env in ((name, f)::xs, ys)
+
+    let add_variable (env : 'm env) (name : string) : 'm s env =
+      let (xs, ys) = env in ((name, f)::xs, ys)
+
+    let pp_theorem (t : theorem) = F.pp_formula t
+    let pp_proof (_p : 'a proof) = "<proof>"
+  
+end
+
+module ProofZipper(T : Theory) = struct
+  module PLogic = Logic(T)
+  module L = T.L
+  module F = T.F
+  open PLogic
+
+  type _ proof_ctx = 
+  | Root
+  | CtxGeneralize : 'm proof_ctx * string -> ('m s) proof_ctx
+  | CtxSpecialize : 'm proof_ctx * 'm F.term -> 'm proof_ctx
+  | CtxImpI       : 'm proof_ctx -> 'm proof_ctx
+  | CtxImpELeft   : 'm proof_ctx * 'm proof -> 'm proof_ctx
+  | CtxImpERight  : 'm proof_ctx * 'm proof -> 'm proof_ctx
+  | CtxBotE       : 'm proof_ctx -> 'm proof_ctx
+
+  and 'm proof_zipper = 'm proof_ctx * 'm proof
+  and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
+
+  let go_up : type m. m proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
+    match ctx with
+    | Root -> None
+    | CtxGeneralize (ctx', x) -> Some (Z (ctx', Generalize (x, pf)))
+    | CtxSpecialize (ctx', t) -> Some (Z (ctx', Specialize (pf, t)))
+    | CtxImpI ctx' -> Some (Z (ctx', ImpI pf))
+    | CtxImpELeft (ctx', pf') -> Some (Z (ctx', ImpE (pf, pf')))
+    | CtxImpERight (ctx', pf') -> Some (Z (ctx', ImpE (pf', pf)))
+    | CtxBotE ctx' -> Some (Z (ctx', BotE pf))
+    
+  let go_down ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
+    match pf_tree pf with
+    | ImpE _ | Theorem _ | Hole _ -> None
+    | Generalize (x, pf) -> Some (Z (CtxGeneralize (ctx, x), pf))
+    | ImpI pf -> Some (Z (CtxImpI ctx, pf))
+    | BotE pf -> Some (Z (CtxBotE ctx, pf))
+    | Specialize (pf, t) -> Some (Z (CtxSpecialize (ctx, t), pf))
+    
+  let go_left ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
+    match pf_tree pf with
+    | Generalize _ | Theorem _ | Hole _ | Specialize _ | ImpI _ | BotE _ -> None
+    | ImpE (pf1, pf2) -> Some (CtxImpELeft (ctx, pf2), pf1)
+
+  let go_right ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
+    match pf_tree pf with
+    | Generalize _ | Theorem _ | Hole _ | Specialize _ | ImpI _ | BotE _ -> None
+    | ImpE (pf1, pf2) -> Some (CtxImpERight (ctx, pf1), pf2)
+
+
+  let rec first_hole : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+    let (_, pf) = z in
+    match pf with
+    | Hole _ -> Some (Z z)
+    | Theorem _ -> None
+    | Generalize _ | ImpI _ | BotE _ | Specialize _ ->
+        begin match go_down z with
+        | None -> None
+        | Some (Z z') -> first_hole z'
+        end
+    | ImpE _ ->
+        begin match go_left z with
+        | None -> None
+        | Some zl ->
+            match first_hole zl with
+            | Some _ as r -> r
+            | None ->
+                begin match go_right z with
+                | None -> None
+                | Some zr -> first_hole zr
+                end
+        end
+
+  let rec next_after : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+    let (ctx, pf) = z in
+    match ctx with
+    | Root -> None
+    | CtxImpELeft (ctx', pf_right) -> Some (Z (CtxImpERight (ctx', pf), pf_right))
+    | _ ->
+        begin match go_up z with
+        | None -> None
+        | Some (Z parent) -> next_after parent
+        end
+
+  let next_hole ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
+    match next_after (ctx, pf) with
+    | None -> None
+    | Some (Z z) -> first_hole z
+
+end
