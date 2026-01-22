@@ -12,16 +12,17 @@ end
 module Logic (T : Theory) = struct
     module L = T.L
     module F = T.F
-    type theorem = F.cformula
 
     (* TODO: Efficient environment *)
     type 'm env = (string * 'm F.formula) list * (string * 'm) list
     and env_any = Z : 'm env -> env_any
+
+    type 'm theorem = 'm env * 'm F.formula
   
     and 'm proof = 'm proof_tactic
     and _ proof_tactic = 
-    | Theorem    of theorem
-    | Hole       : 'm env * 'm F.formula -> 'm proof_tactic
+    | Theorem    : 'm theorem -> 'm proof_tactic
+    | Hole       : 'm s env * 'm s F.formula -> 'm s proof_tactic
     | Generalize : string * 'm s proof -> 'm proof_tactic
     | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
     | ImpI       : 'm proof -> 'm proof_tactic
@@ -30,14 +31,25 @@ module Logic (T : Theory) = struct
     and proof_any = Pf : 'm proof -> proof_any
     
     let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
+
     (* TODO: Name collisions *)
     let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
       let (xs, ys) = env in ((name, f)::xs, ys)
 
     let add_variable (env : 'm env) (name : string) : 'm s env = 
       let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, Z)::(List.map (fun (name, v) -> (name, S v)) ys))
+    
+    let get_assumption (env : 'm env) (name : string) : 'm F.formula option = List.assoc_opt name (fst env)
 
-    let pp_theorem (t : theorem) = F.pp_formula t
+    let new_proof (env : 'm s env) (f : 'm s F.formula) : 'm s proof = Hole(env, f)
+  
+    let by_assumption (env : 'm s env) (name : string) : ('m s F.formula * 'm s theorem) option = 
+      match get_assumption env name with
+      | None -> None
+      | Some f -> Some (f, (env, f))
+  
+    (* TODO: pp_theorem *)
+    let pp_theorem (t : 'm theorem) = failwith ""
     let pp_proof (_p : 'a proof) = "<proof>"
   
 end
@@ -50,20 +62,20 @@ module ProofZipper(T : Theory) = struct
 
   type _ proof_ctx = 
   | Root
-  | CtxGeneralize : 'm proof_ctx * string -> ('m s) proof_ctx
-  | CtxSpecialize : 'm proof_ctx * 'm F.term -> 'm proof_ctx
-  | CtxImpI       : 'm proof_ctx -> 'm proof_ctx
-  | CtxImpELeft   : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxImpERight  : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxBotE       : 'm proof_ctx -> 'm proof_ctx
+  | CtxGeneralize : 'm s proof_ctx * string -> ('m s s) proof_ctx
+  | CtxSpecialize : 'm s proof_ctx * 'm s F.term -> 'm s proof_ctx
+  | CtxImpI       : 'm s proof_ctx -> 'm s proof_ctx
+  | CtxImpELeft   : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
+  | CtxImpERight  : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
+  | CtxBotE       : 'm s proof_ctx -> 'm s proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
-  and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
+  and proof_zipper_any = Z : 'm s proof_zipper -> proof_zipper_any
 
   let get_ctx ((ctx, _) : 'm proof_zipper) : 'm proof_ctx = ctx
   let get_pf  ((_, pf) : 'm proof_zipper) : 'm proof = pf
 
-  let go_up : type m. m proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
+  let go_up : type m. m s proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
     match ctx with
     | Root -> None
     | CtxGeneralize (ctx', x) -> Some (Z (ctx', Generalize (x, pf)))
@@ -92,7 +104,7 @@ module ProofZipper(T : Theory) = struct
     | ImpE (pf1, pf2) -> Some (CtxImpERight (ctx, pf1), pf2)
 
 
-  let rec first_hole : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+  let rec first_hole : type m. m s proof_zipper -> proof_zipper_any option = fun z ->
     let (_, pf) = z in
     match pf with
     | Hole _ -> Some (Z z)
@@ -115,7 +127,7 @@ module ProofZipper(T : Theory) = struct
                 end
         end
 
-  let rec next_after : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+  let rec next_after : type m. m s proof_zipper -> proof_zipper_any option = fun z ->
     let (ctx, pf) = z in
     match ctx with
     | Root -> None
@@ -130,5 +142,9 @@ module ProofZipper(T : Theory) = struct
     match next_after (ctx, pf) with
     | None -> None
     | Some (Z z) -> first_hole z
-
+    
+  let goal (zipper : 'm s proof_zipper) : ('m s env * 'm s F.formula) option =
+    match get_pf zipper with
+    | Hole (env, f) -> Some (env, f)
+    | _ -> None
 end

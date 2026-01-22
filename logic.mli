@@ -9,23 +9,32 @@ module type Theory = sig
 end
 
 module Logic (T : Theory) : sig
-    type theorem 
   
     module L : module type of T.L
     module F : module type of T.F
 
     type 'm env 
+    and env_any = Z : 'm env -> env_any
+
+    type 'm theorem 
     and 'm proof = 'm proof_tactic
     and _ proof_tactic = 
-    | Theorem    of theorem
-    | Hole       : 'm env * 'm F.formula -> 'm proof_tactic
+    | Theorem    : 'm theorem -> 'm proof_tactic
+    | Hole       : 'm s env * 'm s F.formula -> 'm s proof_tactic
     | Generalize : string * 'm s proof -> 'm proof_tactic
     | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
     | ImpI       : 'm proof -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
-    | BotE       : 'm proof -> 'm proof_tactic
+    | BotE       : 'm proof -> 'm proof_tactic 
     and proof_any = Pf : 'm proof -> proof_any
     
+    val add_assumption : 'm s env -> string -> 'm s F.formula -> 'm s env
+    val add_variable   : 'm s env -> string -> 'm s s env
+    val get_assumption : 'm env -> string -> 'm F.formula option
+    val by_assumption : 'm s env -> string -> ('m s F.formula * 'm s theorem) option
+
+    val new_proof : 'm s env -> 'm s F.formula -> 'm s proof
+
     val pf_tree  : 'm proof -> 'm proof_tactic
     val pp_proof : 'm proof -> string
 end
@@ -40,24 +49,26 @@ module ProofZipper(T : Theory) : sig
 
   type _ proof_ctx = 
   | Root
-  | CtxGeneralize : 'm proof_ctx * string -> ('m s) proof_ctx
-  | CtxSpecialize : 'm proof_ctx * 'm F.term -> 'm proof_ctx
-  | CtxImpI       : 'm proof_ctx -> 'm proof_ctx
-  | CtxImpELeft   : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxImpERight  : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxBotE       : 'm proof_ctx -> 'm proof_ctx
+  | CtxGeneralize : 'm s proof_ctx * string -> ('m s s) proof_ctx
+  | CtxSpecialize : 'm s proof_ctx * 'm s F.term -> 'm s proof_ctx
+  | CtxImpI       : 'm s proof_ctx -> 'm s proof_ctx
+  | CtxImpELeft   : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
+  | CtxImpERight  : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
+  | CtxBotE       : 'm s proof_ctx -> 'm s proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
-  and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
+  and proof_zipper_any = Z : 'm s proof_zipper -> proof_zipper_any
+
 
   val get_ctx    : 'm proof_zipper -> 'm proof_ctx
   val get_pf     : 'm proof_zipper -> 'm proof
-  val go_up      : 'm proof_zipper -> proof_zipper_any option 
-  val go_down    : 'm proof_zipper -> proof_zipper_any option
-  val go_left    : 'm proof_zipper -> 'm proof_zipper option 
-  val go_right   : 'm proof_zipper -> 'm proof_zipper option
-  val first_hole : 'm proof_zipper -> proof_zipper_any option 
-  val next_after : 'm proof_zipper -> proof_zipper_any option 
-  val next_hole  : 'm proof_zipper -> proof_zipper_any option
+  val go_up      : 'm s proof_zipper -> proof_zipper_any option 
+  val go_down    : 'm s proof_zipper -> proof_zipper_any option
+  val go_left    : 'm s proof_zipper -> 'm s proof_zipper option 
+  val go_right   : 'm s proof_zipper -> 'm s proof_zipper option
+  val first_hole : 'm s proof_zipper -> proof_zipper_any option 
+  val next_after : 'm s proof_zipper -> proof_zipper_any option 
+  val next_hole  : 'm s proof_zipper -> proof_zipper_any option
+  val goal       : 'm s proof_zipper -> ('m s env * 'm s F.formula) option
 
 end
