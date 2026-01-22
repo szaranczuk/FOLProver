@@ -27,14 +27,15 @@ module Logic (T : Theory) = struct
     | ImpI       : 'm proof -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
     | BotE       : 'm proof -> 'm proof_tactic
+    and proof_any = Pf : 'm proof -> proof_any
     
     let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
     (* TODO: Name collisions *)
     let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
       let (xs, ys) = env in ((name, f)::xs, ys)
 
-    let add_variable (env : 'm env) (name : string) : 'm s env =
-      let (xs, ys) = env in ((name, f)::xs, ys)
+    let add_variable (env : 'm env) (name : string) : 'm s env = 
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, Z)::(List.map (fun (name, v) -> (name, S v)) ys))
 
     let pp_theorem (t : theorem) = F.pp_formula t
     let pp_proof (_p : 'a proof) = "<proof>"
@@ -58,6 +59,9 @@ module ProofZipper(T : Theory) = struct
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
   and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
+
+  let get_ctx ((ctx, _) : 'm proof_zipper) : 'm proof_ctx = ctx
+  let get_pf  ((_, pf) : 'm proof_zipper) : 'm proof = pf
 
   let go_up : type m. m proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
     match ctx with

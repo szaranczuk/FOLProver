@@ -6,12 +6,12 @@ module Symbols : sig
   type 'n sym =
       | Funsym : 'n funsym -> 'n sym
       | Relsym : 'n relsym -> 'n sym
-  val create_funsym : string -> 'n s -> ('n s) funsym
-  val create_relsym : string -> 'n s -> ('n s) relsym
-  val funsym_arity     : ('n s) funsym -> int
-  val relsym_arity     : ('n s) relsym -> int
-  val pp_funsym      : ('n s) funsym -> string
-  val pp_relsym      : ('n s) relsym -> string
+  val create_funsym : string -> 'n nat_s -> ('n nat_s) funsym
+  val create_relsym : string -> 'n nat_s -> ('n nat_s) relsym
+  val funsym_arity     : ('n nat_s) funsym -> int
+  val relsym_arity     : ('n nat_s) relsym -> int
+  val pp_funsym      : ('n nat_s) funsym -> string
+  val pp_relsym      : ('n nat_s) relsym -> string
 end = struct
   type 'n funsym = { name : string; arity : int }
   type 'n relsym = { name : string; arity : int }
@@ -19,19 +19,21 @@ end = struct
       | Funsym : 'n funsym -> 'n sym
       | Relsym : 'n relsym -> 'n sym
   
-  let create_funsym (name : string) (arity : 'n s) : ('n s) funsym = { name = name; arity = int_of_nat (Nat arity) }
-  let create_relsym (name : string) (arity : 'n s) : ('n s) relsym = { name = name; arity = int_of_nat (Nat arity) }
+  let create_funsym (name : string) (arity : 'n nat_s) : ('n nat_s) funsym =
+    { name = name; arity = int_of_nat (Nat arity) }
+  let create_relsym (name : string) (arity : 'n nat_s) : ('n nat_s) relsym =
+    { name = name; arity = int_of_nat (Nat arity) }
 
-  let funsym_arity (s : ('n s funsym)) = s.arity
-  let pp_funsym  (s : ('n s funsym)) = s.name
-  let relsym_arity (s : ('n s relsym)) = s.arity
-  let pp_relsym (s : ('n s relsym)) = s.name
+  let funsym_arity (s : ('n nat_s funsym)) = s.arity
+  let pp_funsym  (s : ('n nat_s funsym)) = s.name
+  let relsym_arity (s : ('n nat_s relsym)) = s.arity
+  let pp_relsym (s : ('n nat_s relsym)) = s.name
 end
 
 module type Language = sig
     open Symbols
-    val funsym    : string -> 'n s -> ('n s) funsym option
-    val relsym    : string -> 'n s -> ('n s) relsym option
+    val funsym    : string -> 'n nat_s -> ('n nat_s) funsym option
+    val relsym    : string -> 'n nat_s -> ('n nat_s) relsym option
 end
 
 module type LanguageScheme = sig
@@ -43,7 +45,7 @@ module MakeLanguage(S : LanguageScheme) : Language = struct
     open Symbols
     let funsym_list = List.map (fun (name, arity) -> (name, nat_of_int arity)) S.funsym
     let relsym_list = List.map (fun (name, arity) -> (name, nat_of_int arity)) S.funsym
-    let funsym (type n) (name : string) (arity : n s) : (n s) funsym option =
+    let funsym (type n) (name : string) (arity : n nat_s) : (n nat_s) funsym option =
       match List.find_opt (fun (n, Nat a) -> n = name && Option.is_some (nat_eq a arity)) funsym_list with
       | None -> None
       | Some (n, Nat a) -> 
@@ -51,7 +53,7 @@ module MakeLanguage(S : LanguageScheme) : Language = struct
         | Some Refl -> Some (create_funsym n a)
         | None -> None
       end
-    let relsym (type n) (name : string) (arity : n s) : (n s) relsym option =
+    let relsym (type n) (name : string) (arity : n nat_s) : (n nat_s) relsym option =
       match List.find_opt (fun (n, Nat a) -> n = name && Option.is_some (nat_eq a arity)) relsym_list with
       | None -> None
       | Some (n, Nat a) -> 
@@ -66,7 +68,7 @@ module Formulas (L : Language) = struct
   open Symbols
     type _ term =
     | Var : 'm -> 'm term
-    | Fun : ('n s) funsym * ('m term, ('n s)) natlist -> 'm term
+    | Fun : ('n nat_s) funsym * ('m term, ('n nat_s)) natlist -> 'm term
     type _ formula =
     | Top | Bot
     | And    : 'm formula * 'm formula -> 'm formula
@@ -74,7 +76,7 @@ module Formulas (L : Language) = struct
     | Imp    : 'm formula * 'm formula -> 'm formula
     | Forall : string * ('m s) formula -> 'm formula
     | Exists : string * ('m s) formula -> 'm formula
-    | Rel    : ('n s) relsym * ('m term, ('n s)) natlist -> 'm formula
+    | Rel    : ('n nat_s) relsym * ('m term, ('n nat_s)) natlist -> 'm formula
         
     type cformula = zero formula
 
@@ -100,6 +102,30 @@ module Formulas (L : Language) = struct
       function
       | Var x -> Var (S x)
       | Fun (f, xs) -> Fun(f, natlist_iter up_term xs)
+
+    let rec up_formula (f : 'm s formula) : 'm s s formula =
+      let rec go : type m. (m s -> m s s term) -> m s formula -> m s s formula = fun pi ->
+        function
+        | Top -> Top
+        | Bot -> Bot
+        | And (f1, f2) -> And (go pi f1, go pi f2)
+        | Or (f1, f2) -> Or (go pi f1, go pi f2)
+        | Imp (f1, f2) -> Imp (go pi f1, go pi f2)
+        | Forall (x, f) -> Forall(x, go (extenv_up pi) f)
+        | Exists (x, f) -> Exists(x, go (extenv_up pi) f)
+        | Rel (r, xs) -> Rel(r, natlist_iter (subst_term_up pi) xs)
+      in go (fun x -> Var (S x)) f
+
+    and subst_term_up : type m. (m -> m s term) -> m term -> m s term = fun pi ->
+      function
+      | Var m -> pi m
+      | Fun(f, xs) -> Fun(f, natlist_iter (subst_term_up pi) xs)
+
+    and extenv_up : type m. (m -> m s term) -> (m s -> m s s term) = fun pi ->
+      function
+      | Z -> Var Z
+      | S x -> up_term (pi x)
+
     let rec natlist_to_list : type a n. (a, n) natlist -> a list =
       function
       | Nil _xs -> []

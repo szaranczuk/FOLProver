@@ -6,18 +6,18 @@ module Symbols : sig
   type 'n sym =
       | Funsym : 'n funsym -> 'n sym
       | Relsym : 'n relsym -> 'n sym
-  val create_funsym : string -> 'n s -> ('n s) funsym
-  val create_relsym : string -> 'n s -> ('n s) relsym
-  val funsym_arity : ('n s) funsym -> int
-  val relsym_arity : ('n s) relsym -> int
-  val pp_funsym : ('n s) funsym -> string
-  val pp_relsym : ('n s) relsym -> string
+  val create_funsym : string -> 'n nat_s -> ('n nat_s) funsym
+  val create_relsym : string -> 'n nat_s -> ('n nat_s) relsym
+  val funsym_arity : ('n nat_s) funsym -> int
+  val relsym_arity : ('n nat_s) relsym -> int
+  val pp_funsym : ('n nat_s) funsym -> string
+  val pp_relsym : ('n nat_s) relsym -> string
 end
 
 module type Language = sig
     open Symbols
-    val funsym : string -> 'n s -> ('n s) funsym option
-    val relsym : string -> 'n s -> ('n s) relsym option
+    val funsym : string -> 'n nat_s -> ('n nat_s) funsym option
+    val relsym : string -> 'n nat_s -> ('n nat_s) relsym option
 end
 
 module type LanguageScheme = sig
@@ -32,7 +32,7 @@ module Formulas (L : Language) : sig
     open Symbols
     type _ term =
     | Var : 'm -> 'm term
-    | Fun : ('n s) funsym * ('m term, ('n s)) natlist -> 'm term
+    | Fun : ('n nat_s) funsym * ('m term, ('n nat_s)) natlist -> 'm term
     type _ formula =
     | Top | Bot
     | And    : 'm formula * 'm formula -> 'm formula
@@ -40,7 +40,7 @@ module Formulas (L : Language) : sig
     | Imp    : 'm formula * 'm formula -> 'm formula
     | Forall : string * ('m s) formula -> 'm formula
     | Exists : string * ('m s) formula -> 'm formula
-    | Rel    : ('n s) relsym * ('m term, ('n s)) natlist -> 'm formula
+    | Rel    : ('n nat_s) relsym * ('m term, ('n nat_s)) natlist -> 'm formula
 
     type cformula = zero formula
     
@@ -48,6 +48,8 @@ module Formulas (L : Language) : sig
     val subst_term : ('m s -> 'm s term) -> 'm s term -> 'm s term 
     val extenv : ('m -> 'm term) -> ('m s -> 'm s term) 
     val up_term : 'm s term -> 'm s s term
+
+    val up_formula : 'm s formula -> 'm s s formula
 
     val natlist_to_list : ('a, 'n) natlist -> 'a list
     val pp_term : 'm term -> string

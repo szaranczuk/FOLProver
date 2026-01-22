@@ -24,6 +24,7 @@ module Logic (T : Theory) : sig
     | ImpI       : 'm proof -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
     | BotE       : 'm proof -> 'm proof_tactic
+    and proof_any = Pf : 'm proof -> proof_any
     
     val pf_tree  : 'm proof -> 'm proof_tactic
     val pp_proof : 'm proof -> string
@@ -49,6 +50,8 @@ module ProofZipper(T : Theory) : sig
   and 'm proof_zipper = 'm proof_ctx * 'm proof
   and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
 
+  val get_ctx    : 'm proof_zipper -> 'm proof_ctx
+  val get_pf     : 'm proof_zipper -> 'm proof
   val go_up      : 'm proof_zipper -> proof_zipper_any option 
   val go_down    : 'm proof_zipper -> proof_zipper_any option
   val go_left    : 'm proof_zipper -> 'm proof_zipper option 

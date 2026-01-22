@@ -1,14 +1,18 @@
 type zero = |
 
 type _ s =
-  | Z : zero s
+  | Z : 'a s
   | S : 'a s -> ('a s) s
 
+type _ nat_s =
+  | Z : zero nat_s
+  | NS : 'a nat_s -> ('a nat_s) nat_s
+
 type (_, _) natlist =
-  | Nil  : (zero s) list -> ('a, zero s) natlist
-  | Cons : 'a * ('a, 'n) natlist -> ('a, 'n s) natlist
+  | Nil  : (zero nat_s) list -> ('a, zero nat_s) natlist
+  | Cons : 'a * ('a, 'n) natlist -> ('a, 'n nat_s) natlist
   
-type nat = Nat : 'n s -> nat
+type nat = Nat : 'n nat_s -> nat
 
 type (_, _) eq = Refl : ('a, 'a) eq
 
@@ -24,7 +28,7 @@ let nat_of_int (n : int) : nat =
       if k = 0 then Nat Z
       else
         let (Nat prev) = go (k - 1) in
-	    Nat (S prev)
+	    Nat (NS prev)
     in
     go n
 
@@ -32,13 +36,13 @@ let rec int_of_nat (n : nat) : int =
   let (Nat n) = n in
   match n with
   | Z -> 0
-  | S n -> int_of_nat (Nat n) + 1
+  | NS n -> int_of_nat (Nat n) + 1
 
-let rec nat_eq : type a b. a s -> b s -> (a, b) eq option =
+let rec nat_eq : type a b. a nat_s -> b nat_s -> (a, b) eq option =
  fun a b ->
   match (a, b) with
   | Z, Z -> Some Refl
-  | S a', S b' ->
+  | NS a', NS b' ->
       (match nat_eq a' b' with
       | Some Refl -> Some Refl
       | None -> None)
