@@ -18,6 +18,7 @@ module Logic (T : Theory) = struct
     and env_any = Z : 'm env -> env_any
 
     type 'm theorem = 'm env * 'm F.formula
+    type theorem_any = Th : 'm theorem -> theorem_any
   
     and 'm proof = 'm proof_tactic
     and _ proof_tactic = 
@@ -27,7 +28,7 @@ module Logic (T : Theory) = struct
     | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
     | ImpI       : 'm proof * string -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
-    | BotE       : 'm proof -> 'm proof_tactic
+    | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic
     and proof_any = Pf : 'm proof -> proof_any
     
     let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
@@ -47,6 +48,8 @@ module Logic (T : Theory) = struct
       match get_assumption env name with
       | None -> None
       | Some f -> Some (f, (env, f))
+  
+    let assumption_union (env1 : 'm s env) (env2 : 'm s env) : 'm s env = failwith "TODO"
     
     let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
     let th_consequences (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
@@ -57,14 +60,27 @@ module Logic (T : Theory) = struct
       | Theorem th -> (th_assumptions th, th_consequences th)
       | Hole _ -> failwith "incomplete proof"
       | Generalize (x, pf) -> failwith "TODO"
-      | Specialize (pf, t) -> let pf = proof_to_theorem pf in 
-        begin match th_consequences pf with
-        | Forall(_, f) -> (th_assumptions pf, F.subst_first_and_down t f)
+      | Specialize (pf, t) -> let th = proof_to_theorem pf in 
+        begin match th_consequences th with
+        | Forall(_, f) -> (th_assumptions th, F.subst_first_and_down t f)
         | _ -> failwith "specialize"
         end
-      | ImpI (pf, f) -> let pf = proof_to_theorem pf in 
-      | _ -> failwith ""
-  
+      | ImpI (pf, name) -> let th = proof_to_theorem pf in let env = th_assumptions th in
+        begin match get_assumption env name with
+        | None -> failwith "ImpI"
+        | Some f -> (env, Imp(f, th_consequences th))
+        end
+      | ImpE (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
+        begin match th_consequences th1, th_consequences th2 with
+        | Imp(a, b), c when b = c -> (assumption_union (th_assumptions th1) (th_assumptions th2), b)
+        | _ -> failwith "ImpE"
+        end
+      | BotE (pf, f) -> let th = proof_to_theorem pf in 
+        begin match th_consequences th with
+        | Bot -> (th_assumptions th, f)
+        | _ -> failwith "BotE"
+      end
+
     (* TODO: pp_theorem *)
     let pp_theorem (t : 'm theorem) = failwith ""
     let pp_proof (_p : 'a proof) = "<proof>"
@@ -84,7 +100,7 @@ module ProofZipper(T : Theory) = struct
   | CtxImpI       : 'm s proof_ctx * string -> 'm s proof_ctx
   | CtxImpELeft   : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
   | CtxImpERight  : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
-  | CtxBotE       : 'm s proof_ctx -> 'm s proof_ctx
+  | CtxBotE       : 'm s proof_ctx * 'm s F.formula -> 'm s proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
   and proof_zipper_any = Z : 'm s proof_zipper -> proof_zipper_any
@@ -100,14 +116,19 @@ module ProofZipper(T : Theory) = struct
     | CtxImpI (ctx', f) -> Some (Z (ctx', ImpI (pf, f)))
     | CtxImpELeft (ctx', pf') -> Some (Z (ctx', ImpE (pf, pf')))
     | CtxImpERight (ctx', pf') -> Some (Z (ctx', ImpE (pf', pf)))
-    | CtxBotE ctx' -> Some (Z (ctx', BotE pf))
+    | CtxBotE (ctx', f) -> Some (Z (ctx', BotE (pf, f)))
+
+  let rec goto_root : type m. m s proof_zipper -> proof_zipper_any = fun z ->
+    match go_up z with
+    | None -> Z z
+    | Some (Z z') -> goto_root z'
     
   let go_down ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
     | ImpE _ | Theorem _ | Hole _ -> None
     | Generalize (x, pf) -> Some (Z (CtxGeneralize (ctx, x), pf))
     | ImpI (pf, f) -> Some (Z (CtxImpI (ctx, f), pf))
-    | BotE pf -> Some (Z (CtxBotE ctx, pf))
+    | BotE (pf, f) -> Some (Z (CtxBotE (ctx, f), pf))
     | Specialize (pf, t) -> Some (Z (CtxSpecialize (ctx, t), pf))
     
   let go_left ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
@@ -164,4 +185,10 @@ module ProofZipper(T : Theory) = struct
     match get_pf zipper with
     | Hole (env, f) -> Some (env, f)
     | _ -> None
+    
+  let qed (zipper : proof_zipper_any) : theorem_any = let Z zipper = zipper in 
+    match goto_root zipper with
+    | Z (Root, pf) -> Th (proof_to_theorem pf)
+    | _ -> failwith "qed, goto_root failed"
+
 end

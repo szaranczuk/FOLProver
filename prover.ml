@@ -18,7 +18,7 @@ module ProverKernel(T : Theory) = struct
   let rec aux_apply (env : 'm env) (phi : 'm F.formula) (f : 'm F.formula) (f_pf : 'm proof) ((ctx, pf) : 'm proof_zipper) =
     match f with
     | f when f = phi -> (ctx, f_pf)
-    | Bot -> (ctx, BotE f_pf)
+    | Bot -> (ctx, BotE (f_pf, phi))
     | Imp(a, b) -> 
         let newpf_node = ImpE(f_pf, new_proof env a) in
         begin match b with

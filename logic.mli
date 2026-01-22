@@ -17,6 +17,7 @@ module Logic (T : Theory) : sig
     and env_any = Z : 'm env -> env_any
 
     type 'm theorem 
+    type theorem_any = Th : 'm theorem -> theorem_any
     and 'm proof = 'm proof_tactic
     and _ proof_tactic = 
     | Theorem    : 'm theorem -> 'm proof_tactic
@@ -25,7 +26,7 @@ module Logic (T : Theory) : sig
     | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
     | ImpI       : 'm proof * string -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
-    | BotE       : 'm proof -> 'm proof_tactic 
+    | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic 
     and proof_any = Pf : 'm proof -> proof_any
     
     val add_assumption : 'm s env -> string -> 'm s F.formula -> 'm s env
@@ -54,7 +55,7 @@ module ProofZipper(T : Theory) : sig
   | CtxImpI       : 'm s proof_ctx * string -> 'm s proof_ctx
   | CtxImpELeft   : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
   | CtxImpERight  : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
-  | CtxBotE       : 'm s proof_ctx -> 'm s proof_ctx
+  | CtxBotE       : 'm s proof_ctx * 'm s F.formula -> 'm s proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
   and proof_zipper_any = Z : 'm s proof_zipper -> proof_zipper_any
@@ -63,6 +64,7 @@ module ProofZipper(T : Theory) : sig
   val get_ctx    : 'm proof_zipper -> 'm proof_ctx
   val get_pf     : 'm proof_zipper -> 'm proof
   val go_up      : 'm s proof_zipper -> proof_zipper_any option 
+  val goto_root  : 'm s proof_zipper -> proof_zipper_any
   val go_down    : 'm s proof_zipper -> proof_zipper_any option
   val go_left    : 'm s proof_zipper -> 'm s proof_zipper option 
   val go_right   : 'm s proof_zipper -> 'm s proof_zipper option
