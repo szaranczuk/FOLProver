@@ -48,6 +48,8 @@ module Formulas (L : Language) : sig
     val subst_term : ('m s -> 'm s term) -> 'm s term -> 'm s term 
     val extenv : ('m -> 'm term) -> ('m s -> 'm s term) 
     val up_term : 'm s term -> 'm s s term
+    val subst_down : ('m s s -> 'm s term) -> 'm s s formula -> 'm s formula 
+    val subst_first_and_down : 'm s term -> 'm s s formula -> 'm s formula
 
     val up_formula : 'm s formula -> 'm s s formula
 

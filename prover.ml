@@ -11,7 +11,7 @@ module ProverKernel(T : Theory) = struct
     let ctx = get_ctx zipper in
     match goal zipper with
     | None -> failwith "intro"
-    | Some (env, (Imp(f, g))) -> Z (CtxImpI (ctx), new_proof (add_assumption env name f) g)
+    | Some (env, (Imp(f, g))) -> Z (CtxImpI (ctx, name), new_proof (add_assumption env name f) g)
     | Some (env, (Forall(x, f))) -> Z (CtxGeneralize (ctx, x), new_proof (add_variable env name) f)
     | _ -> failwith "intro"
     

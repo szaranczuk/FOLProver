@@ -23,7 +23,7 @@ module Logic (T : Theory) : sig
     | Hole       : 'm s env * 'm s F.formula -> 'm s proof_tactic
     | Generalize : string * 'm s proof -> 'm proof_tactic
     | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
-    | ImpI       : 'm proof -> 'm proof_tactic
+    | ImpI       : 'm proof * string -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
     | BotE       : 'm proof -> 'm proof_tactic 
     and proof_any = Pf : 'm proof -> proof_any
@@ -51,7 +51,7 @@ module ProofZipper(T : Theory) : sig
   | Root
   | CtxGeneralize : 'm s proof_ctx * string -> ('m s s) proof_ctx
   | CtxSpecialize : 'm s proof_ctx * 'm s F.term -> 'm s proof_ctx
-  | CtxImpI       : 'm s proof_ctx -> 'm s proof_ctx
+  | CtxImpI       : 'm s proof_ctx * string -> 'm s proof_ctx
   | CtxImpELeft   : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
   | CtxImpERight  : 'm s proof_ctx * 'm s proof -> 'm s proof_ctx
   | CtxBotE       : 'm s proof_ctx -> 'm s proof_ctx
