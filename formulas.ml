@@ -1,18 +1,6 @@
 open Nat
 
-module Symbols : sig
-  type 'n funsym 
-  type 'n relsym
-  type 'n sym =
-      | Funsym : 'n funsym -> 'n sym
-      | Relsym : 'n relsym -> 'n sym
-  val create_funsym : string -> 'n nat_s -> ('n nat_s) funsym
-  val create_relsym : string -> 'n nat_s -> ('n nat_s) relsym
-  val funsym_arity     : ('n nat_s) funsym -> int
-  val relsym_arity     : ('n nat_s) relsym -> int
-  val pp_funsym      : ('n nat_s) funsym -> string
-  val pp_relsym      : ('n nat_s) relsym -> string
-end = struct
+module Symbols = struct
   type 'n funsym = { name : string; arity : int }
   type 'n relsym = { name : string; arity : int }
   type 'n sym =
@@ -25,9 +13,9 @@ end = struct
     { name = name; arity = int_of_nat (Nat arity) }
 
   let funsym_arity (s : ('n nat_s funsym)) = s.arity
-  let pp_funsym  (s : ('n nat_s funsym)) = s.name
+  let string_of_funsym  (s : ('n nat_s funsym)) = s.name
   let relsym_arity (s : ('n nat_s relsym)) = s.arity
-  let pp_relsym (s : ('n nat_s relsym)) = s.name
+  let string_of_relsym (s : ('n nat_s relsym)) = s.name
 end
 
 module type Language = sig
@@ -157,27 +145,30 @@ module Formulas (L : Language) = struct
       | Nil _xs -> []
       | Cons (x, xs) -> x :: natlist_to_list xs
 
-    let rec pp_term : type m. m term -> string =
+    let rec string_of_term : type m. m term -> string =
       function
       | Var _ -> "x"
       | Fun (f, args) ->
-          let args = natlist_to_list args |> List.map pp_term in
+          let args = natlist_to_list args |> List.map string_of_term in
           match args with
-          | [] -> pp_funsym f
-          | _ -> Printf.sprintf "%s(%s)" (pp_funsym f) (String.concat ", " args)
+          | [] -> string_of_funsym f
+          | _ -> Printf.sprintf "%s(%s)" (string_of_funsym f) (String.concat ", " args)
 
-    let rec pp_formula : type m. m formula -> string =
+    let rec string_of_formula : type m. m formula -> string =
       function
       | Top -> "⊤"
       | Bot -> "⊥"
-      | And (p, q) -> Printf.sprintf "(%s ∧ %s)" (pp_formula p) (pp_formula q)
-      | Or (p, q) -> Printf.sprintf "(%s ∨ %s)" (pp_formula p) (pp_formula q)
-      | Imp (p, q) -> Printf.sprintf "(%s → %s)" (pp_formula p) (pp_formula q)
-      | Forall (s, p) -> Printf.sprintf "∀%s. %s" (s) (pp_formula p)
-      | Exists (s, p) -> Printf.sprintf "∃%s. %s" (s) (pp_formula p)
+      | And (p, q) -> Printf.sprintf "(%s ∧ %s)" (string_of_formula p) (string_of_formula q)
+      | Or (p, q) -> Printf.sprintf "(%s ∨ %s)" (string_of_formula p) (string_of_formula q)
+      | Imp (p, q) -> Printf.sprintf "(%s → %s)" (string_of_formula p) (string_of_formula q)
+      | Forall (s, p) -> Printf.sprintf "∀%s. %s" (s) (string_of_formula p)
+      | Exists (s, p) -> Printf.sprintf "∃%s. %s" (s) (string_of_formula p)
       | Rel (r, args) ->
-          let args = natlist_to_list args |> List.map pp_term in
+          let args = natlist_to_list args |> List.map string_of_term in
           match args with
-          | [] -> pp_relsym r
-          | _ -> Printf.sprintf "%s(%s)" (pp_relsym r) (String.concat ", " args)
+          | [] -> string_of_relsym r
+          | _ -> Printf.sprintf "%s(%s)" (string_of_relsym r) (String.concat ", " args)
+
+    let pp_print_formula (fmtr : Format.formatter) (f : 'm formula) : unit =
+      Format.pp_print_string fmtr (string_of_formula f)
 end

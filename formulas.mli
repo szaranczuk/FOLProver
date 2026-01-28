@@ -10,8 +10,8 @@ module Symbols : sig
   val create_relsym : string -> 'n nat_s -> ('n nat_s) relsym
   val funsym_arity : ('n nat_s) funsym -> int
   val relsym_arity : ('n nat_s) relsym -> int
-  val pp_funsym : ('n nat_s) funsym -> string
-  val pp_relsym : ('n nat_s) relsym -> string
+  val string_of_relsym : ('n nat_s) relsym -> string
+  val string_of_funsym : ('n nat_s) funsym -> string
 end
 
 module type Language = sig
@@ -54,6 +54,7 @@ module Formulas (L : Language) : sig
     val up_formula : 'm s formula -> 'm s s formula
 
     val natlist_to_list : ('a, 'n) natlist -> 'a list
-    val pp_term : 'm term -> string
-    val pp_formula : 'a formula -> string
+    val string_of_term : 'm term -> string
+    val string_of_formula : 'a formula -> string
+    val pp_print_formula  : Format.formatter -> 'a formula -> unit
 end

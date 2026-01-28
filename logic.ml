@@ -52,37 +52,59 @@ module Logic (T : Theory) = struct
     let assumption_union (env1 : 'm s env) (env2 : 'm s env) : 'm s env = failwith "TODO"
     
     let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
-    let th_consequences (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
+    let th_consequence (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
     
     (* TODO: Generalize *)
     let rec proof_to_theorem : type m. m s proof -> m s theorem = fun pf ->
       match pf_tree pf with
-      | Theorem th -> (th_assumptions th, th_consequences th)
+      | Theorem th -> (th_assumptions th, th_consequence th)
       | Hole _ -> failwith "incomplete proof"
       | Generalize (x, pf) -> failwith "TODO"
       | Specialize (pf, t) -> let th = proof_to_theorem pf in 
-        begin match th_consequences th with
+        begin match th_consequence th with
         | Forall(_, f) -> (th_assumptions th, F.subst_first_and_down t f)
         | _ -> failwith "specialize"
         end
       | ImpI (pf, name) -> let th = proof_to_theorem pf in let env = th_assumptions th in
         begin match get_assumption env name with
         | None -> failwith "ImpI"
-        | Some f -> (env, Imp(f, th_consequences th))
+        | Some f -> (env, Imp(f, th_consequence th))
         end
       | ImpE (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
-        begin match th_consequences th1, th_consequences th2 with
+        begin match th_consequence th1, th_consequence th2 with
         | Imp(a, b), c when b = c -> (assumption_union (th_assumptions th1) (th_assumptions th2), b)
         | _ -> failwith "ImpE"
         end
       | BotE (pf, f) -> let th = proof_to_theorem pf in 
-        begin match th_consequences th with
+        begin match th_consequence th with
         | Bot -> (th_assumptions th, f)
         | _ -> failwith "BotE"
       end
 
+        
+    let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
+    let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
+
     (* TODO: pp_theorem *)
-    let pp_theorem (t : 'm theorem) = failwith ""
+    let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
+      let open Format in
+      pp_open_hvbox fmtr 2;
+      begin match th_assumptions thm |> env_formulas_to_list with
+      | [] -> ()
+      | (_, f) :: fs ->
+        F.pp_print_formula fmtr f;
+        fs |> List.iter (fun (_, f) ->
+          pp_print_string fmtr ",";
+          pp_print_space fmtr ();
+          F.pp_print_formula fmtr f);
+        pp_print_space fmtr ()
+      end;
+      pp_open_hbox fmtr ();
+      pp_print_string fmtr "⊢";
+      pp_print_space fmtr ();
+      F.pp_print_formula fmtr (th_consequence thm);
+      pp_close_box fmtr ();
+      pp_close_box fmtr ()
     let pp_proof (_p : 'a proof) = "<proof>"
   
 end

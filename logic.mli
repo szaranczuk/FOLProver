@@ -37,7 +37,9 @@ module Logic (T : Theory) : sig
     val new_proof : 'm s env -> 'm s F.formula -> 'm s proof
 
     val pf_tree  : 'm proof -> 'm proof_tactic
-    val pp_proof : 'm proof -> string
+
+    val pp_print_theorem : Format.formatter -> theorem_any -> unit
+      
 end
 
 module ProofZipper(T : Theory) : sig
