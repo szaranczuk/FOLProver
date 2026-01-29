@@ -42,6 +42,7 @@ module Logic (T : Theory) : sig
     val env_variables_to_list : 'm env -> (string * 'm) list
   
     val debug_create_theorem : (string * 'm F.formula) list -> (string * 'm) list -> 'm F.formula -> 'm theorem 
+    val debug_create_env : (string * 'm F.formula) list -> (string * 'm) list -> 'm env
     val pp_print_theorem : Format.formatter -> theorem_any -> unit
       
 end
@@ -78,5 +79,6 @@ module ProofZipper(T : Theory) : sig
   val next_after : 'm s proof_zipper -> proof_zipper_any option 
   val next_hole  : 'm s proof_zipper -> proof_zipper_any option
   val goal       : 'm s proof_zipper -> ('m s env * 'm s F.formula) option
+  val pp_print_proof_zipper : Format.formatter -> proof_zipper_any -> unit
 
 end

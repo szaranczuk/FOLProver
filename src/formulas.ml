@@ -156,6 +156,7 @@ module Formulas (L : Language) = struct
           | [] -> string_of_funsym f
           | _ -> Printf.sprintf "%s(%s)" (string_of_funsym f) (String.concat ", " args)
 
+    (* TODO: Lepszy printing (glownie nawiasy) *)
     let rec string_of_formula : type m. m formula -> string =
       function
       | Top -> "⊤"

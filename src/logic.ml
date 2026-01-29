@@ -86,6 +86,7 @@ module Logic (T : Theory) = struct
     let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
   
     let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
+    let debug_create_env (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) = (env1, env2)
 
     (* TODO: pp_theorem *)
     let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
@@ -107,7 +108,7 @@ module Logic (T : Theory) = struct
       F.pp_print_formula fmtr (th_consequence thm);
       pp_close_box fmtr ();
       pp_close_box fmtr ()
-    let pp_proof (_p : 'a proof) = "<proof>"
+
   
 end
 
@@ -214,5 +215,24 @@ module ProofZipper(T : Theory) = struct
     match goto_root zipper with
     | Z (Root, pf) -> Th (proof_to_theorem pf)
     | _ -> failwith "qed, goto_root failed"
+
+    let pp_print_proof_zipper (fmtr : Format.formatter) (Z pf : proof_zipper_any) : unit =
+      match goal pf with
+      | None -> Format.pp_print_string fmtr "No more subgoals"
+      | Some(env, f) ->
+        Format.pp_open_vbox fmtr (-100);
+        env |> env_formulas_to_list |> List.iter (fun (name, f) ->
+          Format.pp_print_cut fmtr ();
+          Format.pp_open_hbox fmtr ();
+          Format.pp_print_string fmtr name;
+          Format.pp_print_string fmtr ":";
+          Format.pp_print_space fmtr ();
+          F.pp_print_formula fmtr f;
+          Format.pp_close_box fmtr ());
+        Format.pp_print_cut fmtr ();
+        Format.pp_print_string fmtr (String.make 40 '=');
+        Format.pp_print_cut fmtr ();
+        F.pp_print_formula fmtr f;
+        Format.pp_close_box fmtr ()
 
 end

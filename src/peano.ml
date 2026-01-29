@@ -7,13 +7,23 @@ module PeanoScheme : LanguageScheme = struct
   let relsym = [("≤", 2); ("=", 2)]
 end
 
-module PeanoL = MakeLanguage(PeanoScheme)
+module Peano : Theory = struct
+    module L = MakeLanguage(PeanoScheme)
+    module F  = Formulas(L)
+    type axiom = unit
+    let axiom : axiom -> F.cformula = fun _ -> Top
+end
 
-module F = Formulas(PeanoL)
+module Log = Logic(Peano)
 
-open PeanoL
+open Peano
+open L
+open Log
 open F
 
 let _ = Printf.printf "%d\n" (Nat.int_of_nat (Nat (NS (NS Z))))
 
-let f1 : F.cformula = Exists ("x", Forall("y", Rel(relsym "≤" (NS (NS Z)) |> Option.get, Cons(Var Z, Cons (Var (S Z), Nil)))))
+let f1 : cformula = Exists ("x", Forall("y", Rel(relsym "≤" (NS (NS Z)) |> Option.get, Cons(Var Z, Cons (Var (S Z), Nil)))))
+
+let f2 : cformula = Imp(Rel (relsym "=" (NS (NS Z)) |> Option.get, Cons (Fun (funsym "0" Z |> Option.get, Nil), Cons (Fun (funsym "1" Z |> Option.get, Nil), Nil))), Top)
+let th = Log.debug_create_theorem [("h1", f2); ("h2", f1)] [] f1
