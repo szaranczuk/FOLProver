@@ -16,6 +16,10 @@ end
 
 module type Language = sig
     open Symbols
+    (*DEBUG ONLY TODO: DELETE*)
+    val funsym_list : (string * nat) list
+    val relsym_list : (string * nat) list
+
     val funsym : string -> 'n nat_s -> ('n nat_s) funsym option
     val relsym : string -> 'n nat_s -> ('n nat_s) relsym option
 end

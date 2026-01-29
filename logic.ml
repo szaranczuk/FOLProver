@@ -84,6 +84,8 @@ module Logic (T : Theory) = struct
         
     let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
     let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
+  
+    let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
 
     (* TODO: pp_theorem *)
     let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =

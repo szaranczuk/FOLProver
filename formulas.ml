@@ -20,6 +20,8 @@ end
 
 module type Language = sig
     open Symbols
+    val funsym_list : (string * nat) list
+    val relsym_list : (string * nat) list
     val funsym    : string -> 'n nat_s -> ('n nat_s) funsym option
     val relsym    : string -> 'n nat_s -> ('n nat_s) relsym option
 end
@@ -32,7 +34,7 @@ end
 module MakeLanguage(S : LanguageScheme) : Language = struct
     open Symbols
     let funsym_list = List.map (fun (name, arity) -> (name, nat_of_int arity)) S.funsym
-    let relsym_list = List.map (fun (name, arity) -> (name, nat_of_int arity)) S.funsym
+    let relsym_list = List.map (fun (name, arity) -> (name, nat_of_int arity)) S.relsym
     let funsym (type n) (name : string) (arity : n nat_s) : (n nat_s) funsym option =
       match List.find_opt (fun (n, Nat a) -> n = name && Option.is_some (nat_eq a arity)) funsym_list with
       | None -> None
@@ -142,7 +144,7 @@ module Formulas (L : Language) = struct
 
     let rec natlist_to_list : type a n. (a, n) natlist -> a list =
       function
-      | Nil _xs -> []
+      | Nil -> []
       | Cons (x, xs) -> x :: natlist_to_list xs
 
     let rec string_of_term : type m. m term -> string =

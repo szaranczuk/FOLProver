@@ -9,7 +9,7 @@ type _ nat_s =
   | NS : 'a nat_s -> ('a nat_s) nat_s
 
 type (_, _) natlist =
-  | Nil  : (zero nat_s) list -> ('a, zero nat_s) natlist
+  | Nil  : ('a, zero nat_s) natlist
   | Cons : 'a * ('a, 'n) natlist -> ('a, 'n nat_s) natlist
   
 type nat = Nat : 'n nat_s -> nat
@@ -18,7 +18,7 @@ type (_, _) eq = Refl : ('a, 'a) eq
 
 let rec natlist_iter : type n. ('a -> 'b) -> ('a, n) natlist -> ('b, n) natlist = fun f ->
   function
-  | Nil x -> Nil x
+  | Nil -> Nil
   | Cons (x, xs) -> Cons(f x, natlist_iter f xs)
 
 let nat_of_int (n : int) : nat =

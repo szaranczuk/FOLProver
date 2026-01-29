@@ -38,6 +38,10 @@ module Logic (T : Theory) : sig
 
     val pf_tree  : 'm proof -> 'm proof_tactic
 
+    val env_formulas_to_list : 'm env -> (string * 'm F.formula) list
+    val env_variables_to_list : 'm env -> (string * 'm) list
+  
+    val debug_create_theorem : (string * 'm F.formula) list -> (string * 'm) list -> 'm F.formula -> 'm theorem 
     val pp_print_theorem : Format.formatter -> theorem_any -> unit
       
 end
