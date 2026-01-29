@@ -2,7 +2,7 @@ type zero = |
 
 type _ s =
   | Z : 'a s
-  | S : 'a s -> ('a s) s
+  | S : 'a -> 'a s
 
 type _ nat_s =
   | Z : zero nat_s
@@ -20,6 +20,11 @@ let rec natlist_iter : type n. ('a -> 'b) -> ('a, n) natlist -> ('b, n) natlist 
   function
   | Nil -> Nil
   | Cons (x, xs) -> Cons(f x, natlist_iter f xs)
+
+let rec natlist_to_list : type a n. (a, n) natlist -> a list =
+  function
+  | Nil -> []
+  | Cons (x, xs) -> x :: natlist_to_list xs
 
 let nat_of_int (n : int) : nat =
   if n < 0 then failwith "negative nat"

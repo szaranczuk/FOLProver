@@ -57,7 +57,6 @@ module Formulas (_ : Language) : sig
 
     val up_formula : 'm s formula -> 'm s s formula
 
-    val natlist_to_list : ('a, 'n) natlist -> 'a list
     val string_of_term : 'm term -> string
     val string_of_formula : 'a formula -> string
     val pp_print_formula  : Format.formatter -> 'a formula -> unit

@@ -70,7 +70,7 @@ module Formulas (L : Language) = struct
         
     type cformula = zero formula
 
-    let rec subst : type m. (m s -> m s term) -> m s formula -> m s formula = fun pi f ->
+    let rec subst : type m. (m -> m term) -> m formula -> m formula = fun pi f ->
       match f with
       | Top | Bot -> f
       | And (f1, f2) -> And (subst pi f1, subst pi f2)
@@ -80,7 +80,7 @@ module Formulas (L : Language) = struct
       | Exists (x, f) -> Exists(x, subst (extenv pi) f)
       | Rel (r, xs) -> Rel(r, natlist_iter (subst_term pi) xs)
 
-    and subst_term : type m. (m s -> m s term) -> m s term -> m s term = fun pi t ->
+    and subst_term : type m. (m -> m term) -> m term -> m term = fun pi t ->
       match t with
       | Var m -> pi m
       | Fun(f, xs) -> Fun(f, natlist_iter (subst_term pi) xs)
@@ -88,12 +88,12 @@ module Formulas (L : Language) = struct
       function
       | Z -> Var Z
       | S x -> up_term (pi x)
-    and up_term : type m. m s term -> m s s term = 
+    and up_term : type m. m term -> m s term = 
       function
       | Var x -> Var (S x)
       | Fun (f, xs) -> Fun(f, natlist_iter up_term xs)
 
-    let rec subst_down : type m. (m s s -> m s term) -> m s s formula -> m s formula = fun pi f ->
+    let rec subst_down : type m. (m s -> m term) -> m s formula -> m formula = fun pi f ->
       match f with
       | Top -> Top
       | Bot -> Bot
@@ -103,23 +103,23 @@ module Formulas (L : Language) = struct
       | Forall (x, f) -> Forall(x, subst_down (extenv_down pi) f)
       | Exists (x, f) -> Exists(x, subst_down (extenv_down pi) f)
       | Rel (r, xs) -> Rel(r, natlist_iter (subst_term_down pi) xs)
-    and extenv_down : type m. (m s s -> m s term) -> (m s s s -> m s s term) = fun pi ->
+    and extenv_down : type m. (m s -> m term) -> (m s s -> m s term) = fun pi ->
       function
       | Z -> Var Z
       | S x -> up_term (pi x)
-    and subst_term_down : type m. (m s s -> m s term) -> m s s term -> m s term = fun pi t ->
+    and subst_term_down : type m. (m s -> m term) -> m s term -> m term = fun pi t ->
       match t with
       | Var m -> pi m
       | Fun(f, xs) -> Fun(f, natlist_iter (subst_term_down pi) xs)
     
-    let subst_first_and_down (t : 'm s term) (f : 'm s s formula) : 'm s formula =
-      let pi : 'm s s -> 'm s term = fun x ->
+    let subst_first_and_down (t : 'm term) (f : 'm s formula) : 'm formula =
+      let pi : 'm s -> 'm term = fun x ->
         match x with
         | Z -> t
         | S v -> Var v
       in subst_down pi f
 
-    let rec up_formula (f : 'm s formula) : 'm s s formula =
+    let rec up_formula (f : 'm formula) : 'm s formula =
       let rec go : type m. (m s -> m s s term) -> m s formula -> m s s formula = fun pi ->
         function
         | Top -> Top
@@ -141,11 +141,6 @@ module Formulas (L : Language) = struct
       function
       | Z -> Var Z
       | S x -> up_term (pi x)
-
-    let rec natlist_to_list : type a n. (a, n) natlist -> a list =
-      function
-      | Nil -> []
-      | Cons (x, xs) -> x :: natlist_to_list xs
 
     let rec string_of_term : type m. m term -> string =
       function
