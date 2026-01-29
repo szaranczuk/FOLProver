@@ -1,3 +1,5 @@
 logicdupa.ml
 *.cmi
 *.cmo
+_build
+*.opam

@@ -29,10 +29,10 @@ module type LanguageScheme = sig
     val relsym : (string * int) list
 end
 
-module MakeLanguage(S : LanguageScheme) : Language
+module MakeLanguage(_ : LanguageScheme) : Language
 
 
-module Formulas (L : Language) : sig
+module Formulas (_ : Language) : sig
     open Symbols
     type _ term =
     | Var : 'm -> 'm term

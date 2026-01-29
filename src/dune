@@ -1,0 +1,5 @@
+(library
+ (name fol_prover)
+ (public_name fol_prover)
+ (flags (:standard -warn-error -A))
+ (modules formulas logic nat peano prover))
