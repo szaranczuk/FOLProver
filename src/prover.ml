@@ -1,5 +1,4 @@
 open Logic
-open Nat
 
 module ProverKernel(T : Theory) = struct
   module L = T.L
@@ -22,7 +21,7 @@ module ProverKernel(T : Theory) = struct
     | Imp(a, b) -> 
         let newpf_node = ImpE(f_pf, new_proof env a) in
         begin match b with
-        | Imp(c, d) -> 
+        | Imp(c, _) -> 
             aux_apply env phi b newpf_node (ctx, new_proof env c)
         | _ -> aux_apply env phi b newpf_node (ctx, pf)
         end
@@ -30,7 +29,7 @@ module ProverKernel(T : Theory) = struct
 
 
 (* TODO: is_subset *)
-let is_subset (env1 : 'm env) (env2 : 'm env) : bool = true
+let is_subset (_ : 'm env) (_ : 'm env) : bool = true
     
 
 (* TODO: next_hole prawdopodobnie lekko zjebany *)
@@ -40,15 +39,15 @@ let apply f pf =
         match goal pf with
         | Some g -> g
         | None -> failwith "apply"
-    in aux_apply ass phi f (new_proof ass f) pf |> next_hole
+    in aux_apply ass phi f (new_proof ass f) pf |> to_goal
 
-let apply_assm name pf =
+let apply_assm name (Z pf) =
     let (env, phi) = 
         match goal pf with
         | Some g -> g
         | None -> failwith "apply"
     in match by_assumption env name with
-    | Some (f, th) -> aux_apply env phi f (Theorem th) pf |> next_hole
+    | Some (f, th) -> aux_apply env phi f (Theorem th) pf |> to_goal
     | None -> failwith "apply_assm invalid name"
 
 end

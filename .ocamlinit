@@ -1,0 +1,14 @@
+#use "topfind";;
+#thread;;
+
+open Fol_prover;;
+open Peano;;
+open Logic;;
+open Log;;
+open Prover;;
+open PfZip;;
+open MyProv;;
+
+#install_printer F.pp_print_formula;;
+#install_printer pp_print_theorem;;
+#install_printer pp_print_proof_zipper;;

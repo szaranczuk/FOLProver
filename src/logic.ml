@@ -39,8 +39,16 @@ module Logic (T : Theory) = struct
 
     let add_variable (env : 'm env) (name : string) : 'm s env = 
       let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, Z)::(List.map (fun (name, v) -> (name, S v)) ys))
+
+    let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
+    let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
+
+    let up_env (env : 'm env) : 'm s env = 
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, S v)) ys))
     
     let get_assumption (env : 'm env) (name : string) : 'm F.formula option = List.assoc_opt name (fst env)
+
+    let variable_name (env : 'm env) (variable : 'm) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
   
     let new_proof (env : 'm env) (f : 'm F.formula) : 'm proof = Hole(env, f)
   
@@ -49,17 +57,43 @@ module Logic (T : Theory) = struct
       | None -> None
       | Some f -> Some (f, (env, f))
   
-    let assumption_union (env1 : 'm env) (env2 : 'm env) : 'm env = failwith "TODO"
+    let assumption_union (env1 : 'm env) (env2 : 'm env) : 'm env = 
+      let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ e22)
     
+    let fv (env : 'm env) : string list = 
+      let rec fv_term : type m. m env -> m F.term -> string list = fun env t ->
+        match t with
+        | Var x -> 
+          begin match variable_name env x with
+          | Some name -> [name]
+          | None -> []
+        end
+        | Fun (_, xs) -> natlist_concat_map (fv_term env) xs
+      in
+      let rec go : type m. m env -> m F.formula -> string list = fun env f ->
+        match f with
+        | Top | Bot -> []
+        | And (f1, f2) | Or (f1, f2) | Imp(f1, f2) -> (go env f1) @ (go env f2)
+        | Forall (_, f) | Exists (_, f) -> go (up_env env) f
+        | Rel (_, xs) -> natlist_concat_map (fv_term env) xs
+      in
+    List.concat_map (go env) (env_formulas_to_list env |> List.map snd)
+    
+    let is_in_fv (env : 'm env) (name : string) : bool = List.mem name (fv env)
     let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
     let th_consequence (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
+  
+    
     
     (* TODO: Generalize *)
     let rec proof_to_theorem : type m. m proof -> m theorem = fun pf ->
       match pf_tree pf with
       | Theorem th -> (th_assumptions th, th_consequence th)
       | Hole _ -> failwith "incomplete proof"
-      | Generalize (x, pf) -> failwith "TODO"
+      | Generalize (x, pf) -> let th = proof_to_theorem pf in
+        if is_in_fv (th_assumptions th) x 
+        then failwith "generalize: variable in fv" 
+        else failwith ""
       | Specialize (pf, t) -> let th = proof_to_theorem pf in 
         begin match th_consequence th with
         | Forall(_, f) -> (th_assumptions th, F.subst_first_and_down t f)
@@ -72,7 +106,7 @@ module Logic (T : Theory) = struct
         end
       | ImpE (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
         begin match th_consequence th1, th_consequence th2 with
-        | Imp(a, b), c when b = c -> (assumption_union (th_assumptions th1) (th_assumptions th2), b)
+        | Imp(a, b), c when a = c -> (assumption_union (th_assumptions th1) (th_assumptions th2), b)
         | _ -> failwith "ImpE"
         end
       | BotE (pf, f) -> let th = proof_to_theorem pf in 
@@ -80,10 +114,7 @@ module Logic (T : Theory) = struct
         | Bot -> (th_assumptions th, f)
         | _ -> failwith "BotE"
       end
-
         
-    let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
-    let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
   
     let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
     let debug_create_env (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) = (env1, env2)
@@ -205,6 +236,11 @@ module ProofZipper(T : Theory) = struct
     match next_after (ctx, pf) with
     | None -> None
     | Some (Z z) -> first_hole z
+  
+  let to_goal (zipper : 'm proof_zipper) : proof_zipper_any =
+    match first_hole zipper with
+    | Some ret -> ret
+    | None -> Z zipper
     
   let goal (zipper : 'm proof_zipper) : ('m env * 'm F.formula) option =
     match get_pf zipper with

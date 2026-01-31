@@ -1,9 +1,13 @@
+(* TODO: Modul na natlist *)
+
 type zero = |
 
+(* Z (S Z) (S (S Z)) \in zero s s*)
 type _ s =
   | Z : 'a s
   | S : 'a -> 'a s
 
+(* NS (NS Z)* \in zero nat_s nat_s *)
 type _ nat_s =
   | Z : zero nat_s
   | NS : 'a nat_s -> ('a nat_s) nat_s
@@ -20,6 +24,11 @@ let rec natlist_iter : type n. ('a -> 'b) -> ('a, n) natlist -> ('b, n) natlist 
   function
   | Nil -> Nil
   | Cons (x, xs) -> Cons(f x, natlist_iter f xs)
+
+let rec natlist_concat_map : type n. ('a -> 'b list) -> ('a, n) natlist -> 'b list = fun f ->
+  function
+  | Nil -> []
+  | Cons (x, xs) -> f x @ natlist_concat_map f xs
 
 let rec natlist_to_list : type a n. (a, n) natlist -> a list =
   function

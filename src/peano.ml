@@ -1,6 +1,7 @@
 open Nat 
 open Formulas
 open Logic
+open Prover
 
 module PeanoScheme : LanguageScheme = struct
   let funsym = [("+", 2); ("⋅", 2); ("0", 0); ("1", 0)]
@@ -15,6 +16,8 @@ module Peano : Theory = struct
 end
 
 module Log = Logic(Peano)
+module PfZip = ProofZipper(Peano)
+module MyProv = ProverKernel(Peano);;
 
 open Peano
 open L
@@ -27,3 +30,5 @@ let f1 : cformula = Exists ("x", Forall("y", Rel(relsym "≤" (NS (NS Z)) |> Opt
 
 let f2 : cformula = Imp(Rel (relsym "=" (NS (NS Z)) |> Option.get, Cons (Fun (funsym "0" Z |> Option.get, Nil), Cons (Fun (funsym "1" Z |> Option.get, Nil), Nil))), Top)
 let th = Log.debug_create_theorem [("h1", f2); ("h2", f1)] [] f1
+
+let pfzip = PfZip.Z (Root, new_proof (debug_create_env [("h1" ,f1)] []) f1)

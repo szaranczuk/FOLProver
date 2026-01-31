@@ -120,7 +120,7 @@ module Formulas (L : Language) = struct
       in subst_down pi f
 
     let rec up_formula (f : 'm formula) : 'm s formula =
-      let rec go : type m. (m s -> m s s term) -> m s formula -> m s s formula = fun pi ->
+      let rec go : type m. (m -> m s term) -> m formula -> m s formula = fun pi ->
         function
         | Top -> Top
         | Bot -> Bot

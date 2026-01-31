@@ -48,14 +48,14 @@ module Formulas (_ : Language) : sig
 
     type cformula = zero formula
     
-    val subst : ('m s -> 'm s term) -> 'm s formula -> 'm s formula
-    val subst_term : ('m s -> 'm s term) -> 'm s term -> 'm s term 
+    val subst : ('m -> 'm term) -> 'm formula -> 'm formula
+    val subst_term : ('m -> 'm term) -> 'm term -> 'm term 
     val extenv : ('m -> 'm term) -> ('m s -> 'm s term) 
-    val up_term : 'm s term -> 'm s s term
-    val subst_down : ('m s s -> 'm s term) -> 'm s s formula -> 'm s formula 
-    val subst_first_and_down : 'm s term -> 'm s s formula -> 'm s formula
+    val up_term : 'm term -> 'm s term
+    val subst_down : ('m s -> 'm term) -> 'm s formula -> 'm formula 
+    val subst_first_and_down : 'm term -> 'm s formula -> 'm formula
 
-    val up_formula : 'm s formula -> 'm s s formula
+    val up_formula : 'm formula -> 'm s formula
 
     val string_of_term : 'm term -> string
     val string_of_formula : 'a formula -> string
