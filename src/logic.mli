@@ -23,6 +23,10 @@ module Theorem (L : Language) (F : module type of Formulas(L)) : sig
     val get_variable   : 'm env -> string -> 'm option
     val env_formulas_to_list : 'm env -> (string * 'm F.formula) list
     val env_variables_to_list : 'm env -> (string * 'm) list
+    val is_in_fv : 'm env -> string -> bool 
+    val th_assumptions : 'm theorem -> 'm env 
+    val th_consequence : 'm theorem -> 'm F.formula 
+    val pp_print_theorem : Format.formatter -> theorem_any -> unit
 
 end
 
@@ -50,11 +54,9 @@ module Logic (T : Theory) : sig
     val new_proof : 'm env -> 'm F.formula -> 'm proof
 
     val pf_tree  : 'm proof -> 'm proof_tactic
-
   
     val debug_create_theorem : (string * 'm F.formula) list -> (string * 'm) list -> 'm F.formula -> 'm theorem 
     val debug_create_env : (string * 'm F.formula) list -> (string * 'm) list -> 'm env
-    val pp_print_theorem : Format.formatter -> theorem_any -> unit
       
 end
 

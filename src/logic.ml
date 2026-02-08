@@ -40,6 +40,50 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
     let variable_name (env : 'm env) (variable : 'm) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
 
+    let fv (env : 'm env) : string list = 
+      let rec fv_term : type m. m env -> m F.term -> string list = fun env t ->
+        match t with
+        | Var x -> 
+          begin match variable_name env x with
+          | Some name -> [name]
+          | None -> []
+        end
+        | Fun (_, xs) -> natlist_concat_map (fv_term env) xs
+      in
+      let rec go : type m. m env -> m F.formula -> string list = fun env f ->
+        match f with
+        | Top | Bot -> []
+        | And (f1, f2) | Or (f1, f2) | Imp(f1, f2) -> (go env f1) @ (go env f2)
+        | Forall (_, f) | Exists (_, f) -> go (up_env env) f
+        | Rel (_, xs) -> natlist_concat_map (fv_term env) xs
+      in
+    List.concat_map (go env) (env_formulas_to_list env |> List.map snd)
+
+    let is_in_fv (env : 'm env) (name : string) : bool = List.mem name (fv env)
+    let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
+    let th_consequence (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
+
+    let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
+      let open Format in
+      pp_open_hvbox fmtr 2;
+      let env = th_assumptions thm in
+      begin match th_assumptions thm |> env_formulas_to_list with
+      | [] -> ()
+      | (_, f) :: fs ->
+        F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f;
+        fs |> List.iter (fun (_, f) ->
+          pp_print_string fmtr ",";
+          pp_print_space fmtr ();
+          F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f);
+        pp_print_space fmtr ()
+      end;
+      pp_open_hbox fmtr ();
+      pp_print_string fmtr "⊢";
+      pp_print_space fmtr ();
+      F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) (th_consequence thm);
+      pp_close_box fmtr ();
+      pp_close_box fmtr ()
+
 end
 
 module Logic (T : Theory) = struct
@@ -69,30 +113,6 @@ module Logic (T : Theory) = struct
   
     let assumption_union (env1 : 'm env) (env2 : 'm env) : 'm env = 
       let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ e22)
-    
-    let fv (env : 'm env) : string list = 
-      let rec fv_term : type m. m env -> m F.term -> string list = fun env t ->
-        match t with
-        | Var x -> 
-          begin match variable_name env x with
-          | Some name -> [name]
-          | None -> []
-        end
-        | Fun (_, xs) -> natlist_concat_map (fv_term env) xs
-      in
-      let rec go : type m. m env -> m F.formula -> string list = fun env f ->
-        match f with
-        | Top | Bot -> []
-        | And (f1, f2) | Or (f1, f2) | Imp(f1, f2) -> (go env f1) @ (go env f2)
-        | Forall (_, f) | Exists (_, f) -> go (up_env env) f
-        | Rel (_, xs) -> natlist_concat_map (fv_term env) xs
-      in
-    List.concat_map (go env) (env_formulas_to_list env |> List.map snd)
-    
-    let is_in_fv (env : 'm env) (name : string) : bool = List.mem name (fv env)
-    let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
-    let th_consequence (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
-  
     
     
     (* TODO: Generalize *)
@@ -129,27 +149,6 @@ module Logic (T : Theory) = struct
     let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
     let debug_create_env (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) = (env1, env2)
 
-    (* TODO: pp_theorem *)
-    let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
-      let open Format in
-      pp_open_hvbox fmtr 2;
-      let env = th_assumptions thm in
-      begin match th_assumptions thm |> env_formulas_to_list with
-      | [] -> ()
-      | (_, f) :: fs ->
-        F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f;
-        fs |> List.iter (fun (_, f) ->
-          pp_print_string fmtr ",";
-          pp_print_space fmtr ();
-          F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f);
-        pp_print_space fmtr ()
-      end;
-      pp_open_hbox fmtr ();
-      pp_print_string fmtr "⊢";
-      pp_print_space fmtr ();
-      F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) (th_consequence thm);
-      pp_close_box fmtr ();
-      pp_close_box fmtr ()
 
   
 end
