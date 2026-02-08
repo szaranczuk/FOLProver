@@ -8,17 +8,31 @@ module type Theory = sig
     val axiom : axiom -> F.cformula
 end
 
-module Logic (T : Theory) : sig
-  
-    module L : module type of T.L
-    module F : module type of T.F
+module Theorem (L : Language) (F : module type of Formulas(L)) : sig
 
     type 'm env 
     and env_any = Z : 'm env -> env_any
 
     type 'm theorem 
     type theorem_any = Th : 'm theorem -> theorem_any
-    and 'm proof = 'm proof_tactic
+    
+    val empty_env : zero env
+    val add_assumption : 'm env -> string -> 'm F.formula -> 'm env
+    val add_variable   : 'm env -> string -> 'm s env
+    val get_assumption : 'm env -> string -> 'm F.formula option
+    val get_variable   : 'm env -> string -> 'm option
+    val env_formulas_to_list : 'm env -> (string * 'm F.formula) list
+    val env_variables_to_list : 'm env -> (string * 'm) list
+
+end
+
+module Logic (T : Theory) : sig
+  
+    module L : module type of T.L
+    module F : module type of T.F
+    open Theorem(T.L)(T.F)
+
+    type 'm proof = 'm proof_tactic
     and _ proof_tactic = 
     | Theorem    : 'm theorem -> 'm proof_tactic
     | Hole       : 'm env * 'm F.formula -> 'm proof_tactic
@@ -29,9 +43,6 @@ module Logic (T : Theory) : sig
     | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic 
     and proof_any = Pf : 'm proof -> proof_any
     
-    val add_assumption : 'm env -> string -> 'm F.formula -> 'm env
-    val add_variable   : 'm env -> string -> 'm s env
-    val get_assumption : 'm env -> string -> 'm F.formula option
     val by_assumption : 'm env -> string -> ('m F.formula * 'm theorem) option
 
     val proof_to_theorem : 'm proof -> 'm theorem
@@ -40,8 +51,6 @@ module Logic (T : Theory) : sig
 
     val pf_tree  : 'm proof -> 'm proof_tactic
 
-    val env_formulas_to_list : 'm env -> (string * 'm F.formula) list
-    val env_variables_to_list : 'm env -> (string * 'm) list
   
     val debug_create_theorem : (string * 'm F.formula) list -> (string * 'm) list -> 'm F.formula -> 'm theorem 
     val debug_create_env : (string * 'm F.formula) list -> (string * 'm) list -> 'm env
@@ -56,6 +65,7 @@ module ProofZipper(T : Theory) : sig
   module F : module type of T.F
 
   open PLogic
+  open Theorem(T.L)(T.F)
 
   type _ proof_ctx = 
   | Root

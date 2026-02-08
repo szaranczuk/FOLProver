@@ -1,9 +1,10 @@
 open Nat
 open Formulas
+open Logic
 
 (* TODO: Better error messages *)
 module Make (L : Language) (F : module type of Formulas(L)) = struct
-  type 'm var_env = (string * 'm) list
+  open Theorem(L)(F)
 
   let ( let* ) r f = match r with Ok x -> f x | Error _ as e -> e
 
@@ -27,15 +28,11 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
         Printf.sprintf "Invalid arity for %s symbol '%s': got %d, expected one of {%s}" kind
           name got (format_arities allowed)
 
-  let extend_env : type m. m var_env -> string -> m s var_env =
-   fun env name ->
-    (name, Z) :: List.map (fun (vname, v) -> (vname, S v)) env
-
-  let rec compile_term : type m. m var_env -> Formula_ast.term -> (m F.term, string) result =
+  let rec compile_term : type m. m env -> Formula_ast.term -> (m F.term, string) result =
    fun env term ->
     match term with
     | Formula_ast.Var name -> (
-        match List.assoc_opt name env with
+        match get_variable env name with
         | Some v -> Ok (F.Var v)
         | None -> (
             match L.funsym name Z with
@@ -52,7 +49,7 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
             Error (wrong_arity_message "function" name arity allowed))
 
   and compile_terms : type m.
-      m var_env -> Formula_ast.term list -> (m F.term list, string) result =
+      m env -> Formula_ast.term list -> (m F.term list, string) result =
    fun env terms ->
     match terms with
     | [] -> Ok []
@@ -62,7 +59,7 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
         Ok (t :: ts)
 
   let rec compile_formula : type m.
-      m var_env -> Formula_ast.formula -> (m F.formula, string) result =
+      m env -> Formula_ast.formula -> (m F.formula, string) result =
    fun env formula ->
     match formula with
     | Formula_ast.Top -> Ok F.Top
@@ -80,11 +77,11 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
         let* f2 = compile_formula env f2 in
         Ok (F.Imp (f1, f2))
     | Formula_ast.Forall (name, body) ->
-        let env' = extend_env env name in
+        let env' = add_variable env name in
         let* body = compile_formula env' body in
         Ok (F.Forall (name, body))
     | Formula_ast.Exists (name, body) ->
-        let env' = extend_env env name in
+        let env' = add_variable env name in
         let* body = compile_formula env' body in
         Ok (F.Exists (name, body))
     | Formula_ast.Rel (name, args) ->
@@ -112,11 +109,19 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
 
   let parse_formula (input : string) : (F.cformula, string) result =
     let* ast = parse_untyped input in
-    let env : zero var_env = [] in
-    compile_formula env ast
+    compile_formula empty_env ast
 
   let parse_formula_exn (input : string) : F.cformula =
     match parse_formula input with
     | Ok formula -> formula
     | Error msg -> invalid_arg msg
+    
+  let parse_formula_env (env : 'm env) (input : string) : ('m F.formula, string) result =
+    let* ast = parse_untyped input in compile_formula env ast
+    
+  let parse_formula_env_exn (env : 'm env) (input : string) : 'm F.formula =
+    match parse_formula_env env input with
+    | Ok formula -> formula
+    | Error msg -> invalid_arg msg
+    
 end

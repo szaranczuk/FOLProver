@@ -9,18 +9,45 @@ module type Theory = sig
     val axiom : axiom -> F.cformula
 end
 
-module Logic (T : Theory) = struct
-    module L = T.L
-    module F = T.F
+module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
     (* TODO: Efficient environment *)
     type 'm env = (string * 'm F.formula) list * (string * 'm) list
     and env_any = Z : 'm env -> env_any
-
+  
     type 'm theorem = 'm env * 'm F.formula
     type theorem_any = Th : 'm theorem -> theorem_any
   
-    and 'm proof = 'm proof_tactic
+    let empty_env : zero env = ([], [])
+
+    (* TODO: Name collisions *)
+    let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
+      let (xs, ys) = env in ((name, f)::xs, ys)
+
+    let add_variable (env : 'm env) (name : string) : 'm s env = 
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, Z)::(List.map (fun (name, v) -> (name, S v)) ys))
+    
+
+
+    let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
+    let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
+
+    let up_env (env : 'm env) : 'm s env = 
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, S v)) ys))
+    
+    let get_assumption (env : 'm env) (name : string) : 'm F.formula option = List.assoc_opt name (fst env)
+    let get_variable (env : 'm env) (name : string) : 'm option = List.assoc_opt name (snd env)
+
+    let variable_name (env : 'm env) (variable : 'm) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
+
+end
+
+module Logic (T : Theory) = struct
+    module L = T.L
+    module F = T.F
+    open Theorem(T.L)(T.F)
+  
+    type 'm proof = 'm proof_tactic
     and _ proof_tactic = 
     | Theorem    : 'm theorem -> 'm proof_tactic
     | Hole       : 'm env * 'm F.formula -> 'm proof_tactic
@@ -32,23 +59,6 @@ module Logic (T : Theory) = struct
     and proof_any = Pf : 'm proof -> proof_any
     
     let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
-
-    (* TODO: Name collisions *)
-    let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
-      let (xs, ys) = env in ((name, f)::xs, ys)
-
-    let add_variable (env : 'm env) (name : string) : 'm s env = 
-      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, Z)::(List.map (fun (name, v) -> (name, S v)) ys))
-
-    let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
-    let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
-
-    let up_env (env : 'm env) : 'm s env = 
-      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, S v)) ys))
-    
-    let get_assumption (env : 'm env) (name : string) : 'm F.formula option = List.assoc_opt name (fst env)
-
-    let variable_name (env : 'm env) (variable : 'm) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
   
     let new_proof (env : 'm env) (f : 'm F.formula) : 'm proof = Hole(env, f)
   
@@ -149,6 +159,7 @@ module ProofZipper(T : Theory) = struct
   module L = T.L
   module F = T.F
   open PLogic
+  open Theorem(T.L)(T.F)
 
   type _ proof_ctx = 
   | Root

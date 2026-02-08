@@ -2,7 +2,7 @@
  (name fol_prover)
  (public_name fol_prover)
  (flags (:standard))
- (modules formulas formula_ast formula_lexer formula_parser logic nat parse_formulas peano prover))
+ (modules formulas formula_ast formula_lexer formula_parser logic nat parse_formulas peano prover proverapi))
 
 (menhir
  (modules formula_parser)

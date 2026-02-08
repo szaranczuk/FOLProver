@@ -5,6 +5,7 @@ module ProverKernel(T : Theory) = struct
   module F = T.F
   open Logic(T)
   open ProofZipper(T)
+  open Theorem(T.L)(T.F)
   
   let intro (name : string) (zipper : proof_zipper_any) : proof_zipper_any = let Z zipper = zipper in 
     let ctx = get_ctx zipper in
@@ -41,7 +42,7 @@ let apply f pf =
         | None -> failwith "apply"
     in aux_apply ass phi f (new_proof ass f) pf |> to_goal
 
-let apply_assm name (Z pf) =
+let apply_assm (name : string) ((Z pf) : proof_zipper_any) : proof_zipper_any =
     let (env, phi) = 
         match goal pf with
         | Some g -> g
