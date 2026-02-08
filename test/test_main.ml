@@ -1,3 +1,64 @@
+open Fol_prover
+open Nat
+
+module TestLanguageScheme : Formulas.LanguageScheme = struct
+  let funsym = [ ("0", 0); ("s", 1); ("+", 2) ]
+  let relsym = [ ("=", 2); ("P", 1) ]
+end
+
+module L = Formulas.MakeLanguage (TestLanguageScheme)
+module F = Formulas.Formulas (L)
+module P = Parse_formulas.Make (L) (F)
+
+let test_parses_closed_formula () =
+  let input = "forall x. exists y. =(x, +(y, 0)) -> P(y)" in
+  match P.parse_formula input with
+  | Ok _ -> ()
+  | Error msg -> Alcotest.failf "Expected successful parse, got error: %s" msg
+
+let test_rejects_bad_relation_arity () =
+  let input = "=(0)" in
+  match P.parse_formula input with
+  | Ok _ -> Alcotest.fail "Expected arity error"
+  | Error _ -> ()
+
+let test_rejects_unknown_relation () =
+  let input = "Q(0)" in
+  match P.parse_formula input with
+  | Ok _ -> Alcotest.fail "Expected unknown symbol error"
+  | Error _ -> ()
+  
+let test_soundness_1 () =
+  let input = "∃x.∀y. =(y, x)" in
+  let expected_output = let open F in 
+  Exists("x", Forall("y", Rel(L.relsym "=" (NS (NS Z)) |> Option.get, Cons(Var Z, Cons (Var (S Z), Nil))))) in
+  match P.parse_formula input with
+  | Ok f -> if f = expected_output then () else 
+    begin match P.parse_untyped input with
+    | Ok f -> Alcotest.failf "Expected %s, recieved %s" (F.string_of_cformula expected_output) (Formula_ast.string_of_untyped_formula f)
+    | Error _ -> Alcotest.fail "Dupa"
+  end
+  | Error str -> Alcotest.failf "Parser failed to parse (%s)" str
+
+let test_soundness_2 () =
+  let input = "∃var. ∀test. =(+(var, test), 0)" in
+  let expected_output = input in
+  match P.parse_formula input with
+  | Ok f -> let sf = F.string_of_cformula f in 
+    if sf = expected_output then () else Alcotest.failf "Expected %s, recieved %s" expected_output sf
+  | Error str -> Alcotest.failf "Parser failed to parse (%s)" str
+
+
 let () =
   let open Alcotest in
-  run "fol_prover" []
+  run "fol_prover"
+    [
+      ( "parser",
+        [
+          test_case "parses closed formula" `Quick test_parses_closed_formula;
+          test_case "rejects bad relation arity" `Quick test_rejects_bad_relation_arity;
+          test_case "rejects unknown relation" `Quick test_rejects_unknown_relation;
+          test_case "soudness test 1" `Quick test_soundness_1;
+          test_case "soudness test 2" `Quick test_soundness_2;
+        ] );
+    ]

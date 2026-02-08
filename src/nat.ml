@@ -15,6 +15,8 @@ type _ nat_s =
 type (_, _) natlist =
   | Nil  : ('a, zero nat_s) natlist
   | Cons : 'a * ('a, 'n) natlist -> ('a, 'n nat_s) natlist
+
+type 'a natlist_any = NL : 'n nat_s * ('a, 'n nat_s) natlist -> 'a natlist_any
   
 type nat = Nat : 'n nat_s -> nat
 
@@ -34,6 +36,13 @@ let rec natlist_to_list : type a n. (a, n) natlist -> a list =
   function
   | Nil -> []
   | Cons (x, xs) -> x :: natlist_to_list xs
+
+let rec natlist_of_list : type a. a list -> a natlist_any = function
+  | [] -> NL (Z, Nil)
+  | x :: xs ->
+      let NL (n, tail) = natlist_of_list xs in
+      NL (NS n, Cons (x, tail))
+
 
 let nat_of_int (n : int) : nat =
   if n < 0 then failwith "negative nat"

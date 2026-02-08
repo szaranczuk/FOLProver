@@ -123,20 +123,21 @@ module Logic (T : Theory) = struct
     let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
       let open Format in
       pp_open_hvbox fmtr 2;
+      let env = th_assumptions thm in
       begin match th_assumptions thm |> env_formulas_to_list with
       | [] -> ()
       | (_, f) :: fs ->
-        F.pp_print_formula fmtr f;
+        F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f;
         fs |> List.iter (fun (_, f) ->
           pp_print_string fmtr ",";
           pp_print_space fmtr ();
-          F.pp_print_formula fmtr f);
+          F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f);
         pp_print_space fmtr ()
       end;
       pp_open_hbox fmtr ();
       pp_print_string fmtr "⊢";
       pp_print_space fmtr ();
-      F.pp_print_formula fmtr (th_consequence thm);
+      F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) (th_consequence thm);
       pp_close_box fmtr ();
       pp_close_box fmtr ()
 
@@ -263,12 +264,12 @@ module ProofZipper(T : Theory) = struct
           Format.pp_print_string fmtr name;
           Format.pp_print_string fmtr ":";
           Format.pp_print_space fmtr ();
-          F.pp_print_formula fmtr f;
+          F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f;
           Format.pp_close_box fmtr ());
         Format.pp_print_cut fmtr ();
         Format.pp_print_string fmtr (String.make 40 '=');
         Format.pp_print_cut fmtr ();
-        F.pp_print_formula fmtr f;
+        F.pp_print_formula fmtr (fun x -> variable_name env x |> Option.get) f;
         Format.pp_close_box fmtr ()
 
 end

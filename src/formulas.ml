@@ -142,31 +142,43 @@ module Formulas (L : Language) = struct
       | Z -> Var Z
       | S x -> up_term (pi x)
 
-    let rec string_of_term : type m. m term -> string =
+    
+    type 'm print_env = 'm -> string
+  
+    let print_env_add (env : 'm print_env) (s : string) : 'm s print_env = 
       function
-      | Var _ -> "x"
+      | Z -> s
+      | S x -> env x
+
+    let rec string_of_term : type m. m print_env -> m term -> string = fun env ->
+      function
+      | Var x -> env x
       | Fun (f, args) ->
-          let args = natlist_to_list args |> List.map string_of_term in
+          let args = natlist_to_list args |> List.map (string_of_term env) in
           match args with
           | [] -> string_of_funsym f
           | _ -> Printf.sprintf "%s(%s)" (string_of_funsym f) (String.concat ", " args)
 
     (* TODO: Lepszy printing (glownie nawiasy) *)
-    let rec string_of_formula : type m. m formula -> string =
+    let rec string_of_formula : type m. m print_env -> m formula -> string = fun env ->
       function
       | Top -> "⊤"
       | Bot -> "⊥"
-      | And (p, q) -> Printf.sprintf "(%s ∧ %s)" (string_of_formula p) (string_of_formula q)
-      | Or (p, q) -> Printf.sprintf "(%s ∨ %s)" (string_of_formula p) (string_of_formula q)
-      | Imp (p, q) -> Printf.sprintf "(%s → %s)" (string_of_formula p) (string_of_formula q)
-      | Forall (s, p) -> Printf.sprintf "∀%s. %s" (s) (string_of_formula p)
-      | Exists (s, p) -> Printf.sprintf "∃%s. %s" (s) (string_of_formula p)
+      | And (p, q) -> Printf.sprintf "(%s ∧ %s)" (string_of_formula env p) (string_of_formula env q)
+      | Or (p, q) -> Printf.sprintf "(%s ∨ %s)" (string_of_formula env p) (string_of_formula env q)
+      | Imp (p, q) -> Printf.sprintf "(%s → %s)" (string_of_formula env p) (string_of_formula env q)
+      | Forall (s, p) -> let env = print_env_add env s in Printf.sprintf "∀%s. %s" (s) (string_of_formula env p)
+      | Exists (s, p) -> let env = print_env_add env s in Printf.sprintf "∃%s. %s" (s) (string_of_formula env p)
       | Rel (r, args) ->
-          let args = natlist_to_list args |> List.map string_of_term in
+          let args = natlist_to_list args |> List.map (string_of_term env) in
           match args with
           | [] -> string_of_relsym r
           | _ -> Printf.sprintf "%s(%s)" (string_of_relsym r) (String.concat ", " args)
 
-    let pp_print_formula (fmtr : Format.formatter) (f : 'm formula) : unit =
-      Format.pp_print_string fmtr (string_of_formula f)
+    let string_of_cformula (f : cformula) = string_of_formula (fun _ -> failwith "") f
+    let pp_print_cformula (fmtr : Format.formatter) (f : cformula) : unit =
+      Format.pp_print_string fmtr (string_of_cformula f)
+
+    let pp_print_formula (fmtr : Format.formatter) (env : 'm print_env) (f : 'm formula) : unit = 
+      Format.pp_print_string fmtr (string_of_formula env f)
 end

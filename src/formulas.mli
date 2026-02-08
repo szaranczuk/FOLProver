@@ -57,7 +57,11 @@ module Formulas (_ : Language) : sig
 
     val up_formula : 'm formula -> 'm s formula
 
-    val string_of_term : 'm term -> string
-    val string_of_formula : 'a formula -> string
-    val pp_print_formula  : Format.formatter -> 'a formula -> unit
+    type 'm print_env = 'm -> string
+
+    val string_of_term :    'm print_env -> 'm term -> string
+    val string_of_formula : 'm print_env -> 'm formula -> string
+    val string_of_cformula : cformula -> string
+    val pp_print_formula  :  Format.formatter -> 'm print_env -> 'm formula -> unit
+    val pp_print_cformula  :  Format.formatter -> cformula -> unit
 end

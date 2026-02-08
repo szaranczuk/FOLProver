@@ -2,4 +2,10 @@
  (name fol_prover)
  (public_name fol_prover)
  (flags (:standard))
- (modules formulas logic nat peano prover))
+ (modules formulas formula_ast formula_lexer formula_parser logic nat parse_formulas peano prover))
+
+(menhir
+ (modules formula_parser)
+ (flags --strict))
+
+(ocamllex formula_lexer)
