@@ -50,6 +50,7 @@ module Logic (T : Theory) : sig
     val by_assumption : 'm env -> string -> ('m F.formula * 'm theorem) option
 
     val proof_to_theorem : 'm proof -> 'm theorem
+    val axiom_to_theorem : T.axiom  -> zero theorem
 
     val new_proof : 'm env -> 'm F.formula -> 'm proof
 

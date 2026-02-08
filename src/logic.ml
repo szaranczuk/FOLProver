@@ -145,6 +145,7 @@ module Logic (T : Theory) = struct
         | _ -> failwith "BotE"
       end
         
+      let axiom_to_theorem (ax : T.axiom) : zero theorem = (empty_env, T.axiom ax)
   
     let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
     let debug_create_env (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) = (env1, env2)

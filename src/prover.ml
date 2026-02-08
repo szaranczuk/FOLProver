@@ -36,19 +36,56 @@ let is_subset (_ : 'm env) (_ : 'm env) : bool = true
 (* TODO: next_hole prawdopodobnie lekko zjebany *)
 
 let apply f pf =
-    let (ass, phi) = 
+    let (env, phi) = 
         match goal pf with
         | Some g -> g
         | None -> failwith "apply"
-    in aux_apply ass phi f (new_proof ass f) pf |> to_goal
+    in aux_apply env phi f (new_proof env f) pf |> to_goal
 
 let apply_assm (name : string) ((Z pf) : proof_zipper_any) : proof_zipper_any =
     let (env, phi) = 
         match goal pf with
         | Some g -> g
-        | None -> failwith "apply"
+        | None -> failwith "apply_assm"
     in match by_assumption env name with
     | Some (f, th) -> aux_apply env phi f (Theorem th) pf |> to_goal
     | None -> failwith "apply_assm invalid name"
 
+let apply_thm (thm : 'm theorem) (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, phi) = 
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "apply_thm"
+    in if is_subset (th_assumptions thm) env then 
+        aux_apply env phi (th_consequence thm) (Theorem(thm)) pf |> to_goal else failwith "apply_thm"
+        
+let specialize_aux (f : 'm F.formula) (f_pf : 'm proof) (t : 'm F.term) (pf : 'm proof_zipper) : proof_zipper_any =
+    let (_, phi) = 
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "specialize"
+    in let ctx = get_ctx pf in
+    match f with
+    | Forall(_, f) -> 
+        begin match F.subst_first_and_down t f with
+        | f when f = phi -> (CtxSpecialize(ctx, t), f_pf) |> to_goal
+        | _ -> failwith "specialize"
+    end
+    | _ -> failwith "specialize"
+
+let specialize (f : 'm F.formula) (t : 'm F.term) (pf : 'm proof_zipper) = 
+    let (env, _) = 
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "specialize"
+    in specialize_aux f (new_proof env f) t pf
+
+let specialize_assm (name : string) (t : 'm F.term) (pf : 'm proof_zipper) = 
+    let (env, _) = 
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "specialize"
+    in match by_assumption env name with
+    | Some (f, thm) -> specialize_aux f (Theorem(thm)) t pf
+    | None -> failwith "specialize_assm"
 end
