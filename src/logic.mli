@@ -25,10 +25,12 @@ module Theorem (L : Language) (F : module type of Formulas(L)) : sig
     val env_variables_to_list : 'm vartype env -> (string * 'm vartype) list
     val is_in_fv_env : 'm vartype env -> string -> bool 
     val is_in_fv_formula : 'm vartype env -> 'm vartype F.formula -> string -> bool
+    val move_variable_to_z_and_up : 'm vartype env -> 'm vartype F.formula -> string -> 'm s vartype env * 'm s vartype F.formula
     val move_variable_to_z : 'm vartype env -> 'm vartype F.formula -> string -> 'm vartype env * 'm vartype F.formula
     val th_assumptions : 'm vartype theorem -> 'm vartype env 
     val th_consequence : 'm vartype theorem -> 'm vartype F.formula 
     val up_theorem : string -> 'm vartype theorem -> 'm s vartype theorem
+    val string_of_th_consequence : 'm vartype theorem -> string
     val pp_print_theorem : Format.formatter -> theorem_any -> unit
 
 end
@@ -42,6 +44,7 @@ module Logic (T : Theory) : sig
     type 'm local_thms = (string * 'm theorem) list
     type 'm hole_env = 'm local_thms * 'm env
     val empty_hole_env : 'm vartype hole_env
+    val print_env_of_hole_env : 'm vartype hole_env -> 'm vartype F.print_env
 
     val env_of_hole_env     : 'm vartype hole_env -> 'm vartype env 
     val add_assumption_hole : 'm vartype hole_env -> string -> 'm vartype F.formula -> 'm vartype hole_env
@@ -52,7 +55,7 @@ module Logic (T : Theory) : sig
     val fv_env_hole         : 'm vartype hole_env -> string list 
     val is_in_fv_env_hole   : 'm vartype hole_env -> string -> bool
     val is_in_fv_formula_hole : 'm vartype hole_env -> 'm vartype F.formula -> string -> bool
-    val move_variable_to_z_hole : 'm vartype hole_env -> 'm vartype F.formula -> string -> 'm vartype hole_env * 'm vartype F.formula
+    val move_variable_to_z_hole_and_up : 'm vartype hole_env -> 'm vartype F.formula -> string -> 'm s vartype hole_env * 'm s vartype F.formula
 
     type 'm proof = 'm proof_tactic
     and _ proof_tactic = 

@@ -68,6 +68,33 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
     let is_in_fv_env (env : 'm vartype env) (name : string) : bool = List.mem name (fv_env env)
     let is_in_fv_formula (env : 'm vartype env) (f : 'm vartype F.formula) (name : string) : bool = List.mem name (fv_formula env f)
 
+    let move_variable_to_z_and_up : type m. m vartype env -> m vartype F.formula -> string -> m s vartype env * m s vartype F.formula = fun env f name ->
+      let (assumptions, vars) = env in
+      let rec split_prefix_rev acc = function
+        | [] -> None
+        | ((n, _) as x) :: xs ->
+            if String.equal n name then Some (List.rev acc, x, xs)
+            else split_prefix_rev (x :: acc) xs
+      in
+      match split_prefix_rev [] vars with
+      | None -> failwith ("move_variable_to_z: variable '" ^ name ^ "' not found")
+      | Some ([], _, _) -> (up_env env, F.up_formula f)
+      | Some (prefix, _, suffix) ->
+          let new_names =
+            name :: (prefix |> List.map fst) @ (suffix |> List.map fst)
+          in
+          let values = List.map snd vars in
+          let values = 
+          match values with
+          | [] -> []
+          | _::xs -> VType (Nat.Z) :: List.map (lift_vartype) xs
+
+          in let vars' = List.map2 (fun n v -> (n, v)) new_names values
+          in let pi x = F.Var (List.assoc (variable_name env x |> Option.get) vars')
+          in let assumptions' = List.map (fun (name, f) -> (name, F.subst_up pi f)) assumptions
+          in let f' = F.subst_up pi f 
+          in ((assumptions', vars'), f')
+
     let move_variable_to_z : type m. m vartype env -> m vartype F.formula -> string -> m vartype env * m vartype F.formula = fun env f name ->
       let (assumptions, vars) = env in
       let rec split_prefix_rev acc = function
@@ -89,10 +116,9 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
           in
           let values = List.map snd vars in
           let values = 
-
           match values with
           | [] -> []
-          | x::xs -> (shift_to_zero x) :: xs
+          | x::xs -> shift_to_zero x :: xs
 
           in let vars' = List.map2 (fun n v -> (n, v)) new_names values
           in let pi x = F.Var (List.assoc (variable_name env x |> Option.get) vars')
@@ -105,6 +131,10 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
     let up_theorem (name : string) (th : 'm vartype theorem) : 'm s vartype theorem =
       let (env, f) = th in
       (add_variable env name, F.up_formula f)
+    
+    let string_of_th_consequence (th : 'm theorem) : string =
+      let env, f = th_assumptions th, th_consequence th in
+      F.string_of_formula (fun x -> variable_name env x |> Option.get) f
 
     let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
       let open Format in
@@ -139,7 +169,8 @@ module Logic (T : Theory) = struct
     type 'm hole_env = 'm local_thms * 'm env
   
     let empty_hole_env = ([], empty_env)
-  
+    let print_env_of_hole_env (env : 'm vartype hole_env) : 'm vartype F.print_env = fun x -> variable_name (snd env) x |> Option.get
+      
     let env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = (List.map (fun (name, th) -> (name, th_consequence th)) (fst env), List.concat_map (fun (_, th) -> th_assumptions th |> env_variables_to_list) (fst env))
     let add_assumption_hole (env : 'm vartype hole_env) (name : string) (f : 'm vartype F.formula) : 'm vartype hole_env = 
       let(thms, env) = env in ((name, theorem_refl env f name) :: thms, env)
@@ -158,15 +189,15 @@ module Logic (T : Theory) = struct
     let is_in_fv_env_hole (env : 'm vartype hole_env) (name : string) : bool = List.mem name (fv_env_hole env)
     (* TODO: More efficient *)
     let is_in_fv_formula_hole (env : 'm vartype hole_env) (f : 'm vartype F.formula) (name : string) : bool = List.mem name (fv_formula (env_of_hole_env env) f)
-    let move_variable_to_z_hole (env : 'm vartype hole_env) (f : 'm vartype F.formula) (name : string) : 'm vartype hole_env * 'm vartype F.formula =
+    let move_variable_to_z_hole_and_up (env : 'm vartype hole_env) (f : 'm vartype F.formula) (name : string) : 'm s vartype hole_env * 'm s vartype F.formula =
       let (thms, base_env) = env in
       let thms' =
         thms
         |> List.map (fun (th_name, th) ->
-             let (env', f') = move_variable_to_z (th_assumptions th) (th_consequence th) name in
+             let (env', f') = move_variable_to_z_and_up (th_assumptions th) (th_consequence th) name in
              (th_name, (env', f')))
       in
-      let (base_env', f') = move_variable_to_z base_env f name in
+      let (base_env', f') = move_variable_to_z_and_up base_env f name in
       ((thms', base_env'), f')
   
     type 'm proof = 'm proof_tactic

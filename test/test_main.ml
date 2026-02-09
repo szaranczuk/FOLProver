@@ -1,5 +1,6 @@
 open Fol_prover
 open Nat
+open Logic
 
 module TestLanguageScheme : Formulas.LanguageScheme = struct
   let funsym = [ ("0", 0); ("s", 1); ("+", 2) ]
@@ -9,6 +10,15 @@ end
 module L = Formulas.MakeLanguage (TestLanguageScheme)
 module F = Formulas.Formulas (L)
 module P = Parse_formulas.Make (L) (F)
+
+module TestTheory : Theory = struct
+  module L = L
+  module F = F
+  type axiom = unit
+  let axiom _ = F.Top
+end
+
+module PAPI = Proverapi.ProverAPI(TestTheory)
 
 let test_parses_closed_formula () =
   let input = "forall x. exists y. =(x, +(y, 0)) -> P(y)" in
@@ -28,7 +38,7 @@ let test_rejects_unknown_relation () =
   | Ok _ -> Alcotest.fail "Expected unknown symbol error"
   | Error _ -> ()
   
-let test_soundness_1 () =
+let parser_test_soundness_1 () =
   let input = "∃x.∀y. =(y, x)" in
   let expected_output = let open F in 
   Exists("x", Forall("y", Rel(L.relsym "=" (NS (NS Z)) |> Option.get, Cons(Var (VType Z), Cons (Var (VType (S Z)), Nil))))) in
@@ -40,13 +50,22 @@ let test_soundness_1 () =
   end
   | Error str -> Alcotest.failf "Parser failed to parse (%s)" str
 
-let test_soundness_2 () =
+let parser_test_soundness_2 () =
   let input = "∃var. ∀test. =(+(var, test), 0)" in
   let expected_output = input in
   match P.parse_formula input with
   | Ok f -> let sf = F.string_of_cformula f in 
     if sf = expected_output then () else Alcotest.failf "Expected %s, recieved %s" expected_output sf
   | Error str -> Alcotest.failf "Parser failed to parse (%s)" str
+
+let generalize_test_1 () =
+  let open PAPI in
+  let open Theorem(TestTheory.L)(TestTheory.F) in
+  let input = proof ["x"] [("h1", "=(0, 0)")] "∀x. =(0,0)" in
+  let expected_output = "∀x. =(0, 0)" in
+  let (Th th) = let (Z zip) = input in PAPI.Kernel.generalize_assm "h1" "x" zip |> PAPI.PZ.qed in
+  let out = string_of_th_consequence th in
+  if out = expected_output then () else Alcotest.failf "Expected %s, recieved %s" expected_output out
 
 
 let () =
@@ -58,7 +77,11 @@ let () =
           test_case "parses closed formula" `Quick test_parses_closed_formula;
           test_case "rejects bad relation arity" `Quick test_rejects_bad_relation_arity;
           test_case "rejects unknown relation" `Quick test_rejects_unknown_relation;
-          test_case "soudness test 1" `Quick test_soundness_1;
-          test_case "soudness test 2" `Quick test_soundness_2;
+          test_case "soudness test 1" `Quick parser_test_soundness_1;
+          test_case "soudness test 2" `Quick parser_test_soundness_2;
+        ] );
+      ( "generalize",
+        [
+          test_case "generalize 1" `Quick generalize_test_1;
         ] );
     ]

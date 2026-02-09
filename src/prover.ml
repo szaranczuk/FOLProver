@@ -90,22 +90,25 @@ let specialize_assm (name : string) (t : 'm F.term) (pf : 'm proof_zipper) =
     | Some (f, thm) -> specialize_aux f (Theorem(thm)) t pf
     | None -> failwith "specialize_assm"
 
-(*let generalize_assm (name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+let generalize_assm (assm_name : string) (var_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
     let (env, f) = 
         match goal pf with
         | Some g -> g
         | None -> failwith "specialize: goal not selected"
     in let ctx = get_ctx pf in
-    match get_assumption_hole env name with
-    | Some th -> 
-        if is_in_fv_env_hole env name then 
-            failwith "generalize_assm: free variable occurs"
-        else 
-            begin match f with
-            | Forall(name', g) when name' = name && g = th_consequence th -> 
-                (CtxGeneralize (ctx, name), Theorem(th)) |> to_goal
-            | _ -> failwith "generalize: goal dont match"
-            end
-    | _ -> failwith "generalize"
-*)
+    match f with
+    | Forall(name', g) ->
+        let (env, _) = move_variable_to_z_hole_and_up env f name' in
+        begin match get_assumption_hole env assm_name with
+        | Some th -> 
+            if is_in_fv_env (th_assumptions th) var_name then 
+                failwith "generalize_assm: free variable occurs"
+            else 
+                if g = th_consequence th then
+                    (CtxGeneralize (ctx, var_name), Theorem(th)) |> to_goal
+                else failwith ("formulas don't match, expected:\n" ^ (F.string_of_formula (print_env_of_hole_env env) g) ^ "\nrecieved:\n" ^ (F.string_of_formula (print_env_of_hole_env env) (th_consequence th)))
+                    
+        | _ -> failwith ("generalize: assumption '" ^ assm_name ^ "' not found")
+                end
+    | _ -> failwith "generalize: goal dont match"
 end

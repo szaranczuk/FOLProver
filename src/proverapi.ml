@@ -13,7 +13,7 @@ module ProverAPI(T : Theory) = struct
   let proof (fv : string list) (assumptions : (string * formula) list) (consequence : formula) : PZ.proof_zipper_any =
     let (Z env) = List.fold_left (fun (Z env) name -> Z (add_variable env name)) (Z empty_env) fv in
     let assumptions = List.map (fun (name, f) -> (name, Parser.parse_formula_env_exn env f)) assumptions in
-    let env = List.fold_left (fun env (name, f) -> add_assumption env name f) env assumptions in
+    let thms = List.fold_left (fun env (name, f) -> add_assumption_hole env name f) ([], env) assumptions in
     let consequence = Parser.parse_formula_env_exn env consequence in
-    PZ.Z (PZ.Root, new_proof ([], env) consequence)
+    PZ.Z (PZ.Root, new_proof thms consequence)
 end

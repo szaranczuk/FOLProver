@@ -118,31 +118,32 @@ module Formulas (L : Language) = struct
         | VType Z -> t
         | VType (S v) -> Var (VType v)
       in subst_down pi f
-
-    let rec up_formula : type m. m vartype formula -> m s vartype formula = fun f ->
-      let rec go : type m. (m vartype -> m s vartype term) -> m vartype formula -> m s vartype formula = fun pi ->
+    
+    let rec subst_up : type m. (m vartype -> m s vartype term) -> m vartype formula -> m s vartype formula = fun pi ->
         function
         | Top -> Top
         | Bot -> Bot
-        | And (f1, f2) -> And (go pi f1, go pi f2)
-        | Or (f1, f2) -> Or (go pi f1, go pi f2)
-        | Imp (f1, f2) -> Imp (go pi f1, go pi f2)
-        | Forall (x, f) -> Forall(x, go (extenv_up pi) f)
-        | Exists (x, f) -> Exists(x, go (extenv_up pi) f)
+        | And (f1, f2) -> And (subst_up pi f1, subst_up pi f2)
+        | Or (f1, f2) -> Or (subst_up pi f1, subst_up pi f2)
+        | Imp (f1, f2) -> Imp (subst_up pi f1, subst_up pi f2)
+        | Forall (x, f) -> Forall(x, subst_up (extenv_up pi) f)
+        | Exists (x, f) -> Exists(x, subst_up (extenv_up pi) f)
         | Rel (r, xs) -> Rel(r, natlist_iter (subst_term_up pi) xs)
-      in go (fun (x : m vartype) -> 
-        match x with
-        | VType x -> Var (VType (S x))) f
-
     and subst_term_up : type m. (m vartype -> m s vartype term) -> m vartype term -> m s vartype term = fun pi ->
       function
       | Var m -> pi m
       | Fun(f, xs) -> Fun(f, natlist_iter (subst_term_up pi) xs)
-
     and extenv_up : type m. (m vartype -> m s vartype term) -> (m s vartype -> m s s vartype term) = fun pi ->
       function
       | VType Z -> Var (VType Z)
       | VType (S x) -> up_term (pi (VType x))
+
+    let up_formula : type m. m vartype formula -> m s vartype formula = fun f ->
+      subst_up (fun (x : m vartype) -> 
+        match x with
+        | VType x -> Var (VType (S x))) f
+
+
 
     let down_formula : type m. m s vartype formula -> m vartype formula = fun f ->
       let pi : m s vartype -> m vartype term = fun x ->
