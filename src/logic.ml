@@ -164,7 +164,6 @@ module Logic (T : Theory) = struct
       let (e1, e2) = env in (List.filter (fun (_, g) -> g <> f) e1, e2)
     
     
-    (* TODO: Generalize *)
     let rec proof_to_theorem : type m. m proof -> m theorem = fun pf ->
       match pf_tree pf with
       | Theorem th -> (th_assumptions th, th_consequence th)
@@ -266,6 +265,18 @@ module ProofZipper(T : Theory) = struct
   | CtxImpELeft   : 'm proof_ctx * 'm proof -> 'm proof_ctx
   | CtxImpERight  : 'm proof_ctx * 'm proof -> 'm proof_ctx
   | CtxBotE       : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
+  | CtxConjILeft  : 'm proof_ctx * 'm proof -> 'm proof_ctx
+  | CtxConjIRight : 'm proof_ctx * 'm proof -> 'm proof_ctx
+  | CtxConjELeft  : 'm proof_ctx -> 'm proof_ctx
+  | CtxConjERight : 'm proof_ctx -> 'm proof_ctx
+  | CtxDisjILeft  : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
+  | CtxDisjIRight : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
+  | CtxDisjEFirst : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
+  | CtxDisjESecond : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
+  | CtxDisjEThird : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
+  | CtxExI        : 'm proof_ctx * string * 'm s F.formula * 'm F.term -> 'm proof_ctx
+  | CtxExELeft    : 'm proof_ctx * 'm s proof -> 'm proof_ctx
+  | CtxExERight   : 'm proof_ctx * 'm proof -> ('m s) proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
   and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
@@ -282,6 +293,18 @@ module ProofZipper(T : Theory) = struct
     | CtxImpELeft (ctx', pf') -> Some (Z (ctx', ImpE (pf, pf')))
     | CtxImpERight (ctx', pf') -> Some (Z (ctx', ImpE (pf', pf)))
     | CtxBotE (ctx', f) -> Some (Z (ctx', BotE (pf, f)))
+    | CtxConjILeft (ctx', pf') -> Some (Z (ctx', ConjI (pf, pf')))
+    | CtxConjIRight (ctx', pf') -> Some (Z (ctx', ConjI (pf', pf)))
+    | CtxConjELeft ctx' -> Some (Z (ctx', ConjELeft pf))
+    | CtxConjERight ctx' -> Some (Z (ctx', ConjERight pf))
+    | CtxDisjILeft (ctx', f) -> Some (Z (ctx', DisjILeft (pf, f)))
+    | CtxDisjIRight (ctx', f) -> Some (Z (ctx', DisjIRight (pf, f)))
+    | CtxDisjEFirst (ctx', pf2, pf3) -> Some (Z (ctx', DisjE (pf, pf2, pf3)))
+    | CtxDisjESecond (ctx', pf1, pf3) -> Some (Z (ctx', DisjE (pf1, pf, pf3)))
+    | CtxDisjEThird (ctx', pf1, pf2) -> Some (Z (ctx', DisjE (pf1, pf2, pf)))
+    | CtxExI (ctx', x, f, t) -> Some (Z (ctx', ExI (x, pf, f, t)))
+    | CtxExELeft (ctx', pf2) -> Some (Z (ctx', ExE (pf, pf2)))
+    | CtxExERight (ctx', pf1) -> Some (Z (ctx', ExE (pf1, pf)))
 
   let rec goto_root : type m. m proof_zipper -> proof_zipper_any = fun z ->
     match go_up z with
@@ -290,59 +313,66 @@ module ProofZipper(T : Theory) = struct
     
   let go_down ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
-    | ImpE _ | Theorem _ | Hole _ -> None
+    | Theorem _ | Hole _ | TopI -> None
     | Generalize (x, pf) -> Some (Z (CtxGeneralize (ctx, x), pf))
     | ImpI (pf, f) -> Some (Z (CtxImpI (ctx, f), pf))
     | BotE (pf, f) -> Some (Z (CtxBotE (ctx, f), pf))
     | Specialize (pf, t) -> Some (Z (CtxSpecialize (ctx, t), pf))
-    | _ -> None
+    | ConjELeft pf -> Some (Z (CtxConjELeft ctx, pf))
+    | ConjERight pf -> Some (Z (CtxConjERight ctx, pf))
+    | DisjILeft (pf, f) -> Some (Z (CtxDisjILeft (ctx, f), pf))
+    | DisjIRight (pf, f) -> Some (Z (CtxDisjIRight (ctx, f), pf))
+    | ExI (x, pf, f, t) -> Some (Z (CtxExI (ctx, x, f, t), pf))
+    | ImpE (pf1, pf2) -> Some (Z (CtxImpELeft (ctx, pf2), pf1))
+    | ConjI (pf1, pf2) -> Some (Z (CtxConjILeft (ctx, pf2), pf1))
+    | DisjE (pf1, pf2, pf3) -> Some (Z (CtxDisjEFirst (ctx, pf2, pf3), pf1))
+    | ExE (pf1, pf2) -> Some (Z (CtxExELeft (ctx, pf2), pf1))
     
-  let go_left ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
+  let go_left ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
-    | Generalize _ | Theorem _ | Hole _ | Specialize _ | ImpI _ | BotE _ -> None
-    | ImpE (pf1, pf2) -> Some (CtxImpELeft (ctx, pf2), pf1)
+    | ImpE (pf1, pf2) -> Some (Z (CtxImpELeft (ctx, pf2), pf1))
+    | ConjI (pf1, pf2) -> Some (Z (CtxConjILeft (ctx, pf2), pf1))
+    | DisjE (pf1, pf2, pf3) -> Some (Z (CtxDisjEFirst (ctx, pf2, pf3), pf1))
+    | ExE (pf1, pf2) -> Some (Z (CtxExELeft (ctx, pf2), pf1))
     | _ -> None
 
-  let go_right ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
+  let go_right ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
-    | Generalize _ | Theorem _ | Hole _ | Specialize _ | ImpI _ | BotE _ -> None
-    | ImpE (pf1, pf2) -> Some (CtxImpERight (ctx, pf1), pf2)
+    | ImpE (pf1, pf2) -> Some (Z (CtxImpERight (ctx, pf1), pf2))
+    | ConjI (pf1, pf2) -> Some (Z (CtxConjIRight (ctx, pf1), pf2))
+    | DisjE (pf1, pf2, pf3) -> Some (Z (CtxDisjESecond (ctx, pf1, pf3), pf2))
+    | ExE (pf1, pf2) -> Some (Z (CtxExERight (ctx, pf1), pf2))
     | _ -> None
 
-
-  let rec first_hole : type m. m proof_zipper -> proof_zipper_any option = fun z ->
-    let (_, pf) = z in
-    match pf with
-    | Hole _ -> Some (Z z)
-    | Theorem _ -> None
-    | Generalize _ | ImpI _ | BotE _ | Specialize _ ->
-        begin match go_down z with
-        | None -> None
-        | Some (Z z') -> first_hole z'
-        end
-    | ImpE _ ->
-        begin match go_left z with
-        | None -> None
-        | Some zl ->
-            match first_hole zl with
-            | Some _ as r -> r
-            | None ->
-                begin match go_right z with
-                | None -> None
-                | Some zr -> first_hole zr
-                end
-        end
-    | _ -> None
 
   let rec next_after : type m. m proof_zipper -> proof_zipper_any option = fun z ->
     let (ctx, pf) = z in
     match ctx with
     | Root -> None
     | CtxImpELeft (ctx', pf_right) -> Some (Z (CtxImpERight (ctx', pf), pf_right))
+    | CtxConjILeft (ctx', pf_right) -> Some (Z (CtxConjIRight (ctx', pf), pf_right))
+    | CtxDisjEFirst (ctx', pf_second, pf_third) ->
+        Some (Z (CtxDisjESecond (ctx', pf, pf_third), pf_second))
+    | CtxDisjESecond (ctx', pf_first, pf_third) ->
+        Some (Z (CtxDisjEThird (ctx', pf_first, pf), pf_third))
+    | CtxExELeft (ctx', pf_right) -> Some (Z (CtxExERight (ctx', pf), pf_right))
     | _ ->
         begin match go_up z with
         | None -> None
         | Some (Z parent) -> next_after parent
+        end
+
+  and first_hole : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+    match get_pf z with
+    | Hole _ -> Some (Z z)
+    | _ ->
+        begin match go_down z with
+        | Some (Z child) -> first_hole child
+        | None ->
+            begin match next_after z with
+            | Some (Z next) -> first_hole next
+            | None -> None
+            end
         end
 
   let next_hole ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =

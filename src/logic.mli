@@ -89,6 +89,18 @@ module ProofZipper(T : Theory) : sig
   | CtxImpELeft   : 'm proof_ctx * 'm proof -> 'm proof_ctx
   | CtxImpERight  : 'm proof_ctx * 'm proof -> 'm proof_ctx
   | CtxBotE       : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
+  | CtxConjILeft  : 'm proof_ctx * 'm proof -> 'm proof_ctx
+  | CtxConjIRight : 'm proof_ctx * 'm proof -> 'm proof_ctx
+  | CtxConjELeft  : 'm proof_ctx -> 'm proof_ctx
+  | CtxConjERight : 'm proof_ctx -> 'm proof_ctx
+  | CtxDisjILeft  : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
+  | CtxDisjIRight : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
+  | CtxDisjEFirst : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
+  | CtxDisjESecond : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
+  | CtxDisjEThird : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
+  | CtxExI        : 'm proof_ctx * string * 'm s F.formula * 'm F.term -> 'm proof_ctx
+  | CtxExELeft    : 'm proof_ctx * 'm s proof -> 'm proof_ctx
+  | CtxExERight   : 'm proof_ctx * 'm proof -> ('m s) proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
   and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
@@ -99,8 +111,8 @@ module ProofZipper(T : Theory) : sig
   val go_up      : 'm proof_zipper -> proof_zipper_any option 
   val goto_root  : 'm proof_zipper -> proof_zipper_any
   val go_down    : 'm proof_zipper -> proof_zipper_any option
-  val go_left    : 'm proof_zipper -> 'm proof_zipper option 
-  val go_right   : 'm proof_zipper -> 'm proof_zipper option
+  val go_left    : 'm proof_zipper -> proof_zipper_any option
+  val go_right   : 'm proof_zipper -> proof_zipper_any option
   val first_hole : 'm proof_zipper -> proof_zipper_any option 
   val next_after : 'm proof_zipper -> proof_zipper_any option 
   val next_hole  : 'm proof_zipper -> proof_zipper_any option
