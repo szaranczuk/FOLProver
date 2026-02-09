@@ -34,6 +34,8 @@ let is_subset (_ : 'm env) (_ : 'm env) : bool = true
     
 
 (* TODO: next_hole prawdopodobnie lekko zjebany *)
+    
+(* TODO: finding goal can be written in monadic style *)
 
 let apply f pf =
     let (env, phi) = 

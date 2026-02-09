@@ -56,6 +56,7 @@ module Formulas (_ : Language) : sig
     val subst_first_and_down : 'm term -> 'm s formula -> 'm formula
 
     val up_formula : 'm formula -> 'm s formula
+    val down_formula : 'm s formula -> 'm formula
 
     type 'm print_env = 'm -> string
 

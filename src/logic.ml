@@ -18,7 +18,8 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
     type 'm theorem = 'm env * 'm F.formula
     type theorem_any = Th : 'm theorem -> theorem_any
   
-    let empty_env : zero env = ([], [])
+    let empty_env : 'm env = ([], [])
+    let thm_top   : 'm theorem = (empty_env, Top)
 
     (* TODO: Name collisions *)
     let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
@@ -34,13 +35,20 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
     let up_env (env : 'm env) : 'm s env = 
       let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, S v)) ys))
+
+    let down_env (env : 'm s env) : 'm env = 
+      let pi (x : 'm s) = 
+        match x with
+        | Z -> failwith "free variable occurs"
+        | S x -> x
+      in let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.down_formula f)) xs, (List.map (fun (name, v) -> (name, pi v)) ys))
     
     let get_assumption (env : 'm env) (name : string) : 'm F.formula option = List.assoc_opt name (fst env)
     let get_variable (env : 'm env) (name : string) : 'm option = List.assoc_opt name (snd env)
 
     let variable_name (env : 'm env) (variable : 'm) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
-
-    let fv (env : 'm env) : string list = 
+  
+    let fv_formula (env : 'm env) (f : 'm F.formula) : string list =
       let rec fv_term : type m. m env -> m F.term -> string list = fun env t ->
         match t with
         | Var x -> 
@@ -56,10 +64,39 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
         | And (f1, f2) | Or (f1, f2) | Imp(f1, f2) -> (go env f1) @ (go env f2)
         | Forall (_, f) | Exists (_, f) -> go (up_env env) f
         | Rel (_, xs) -> natlist_concat_map (fv_term env) xs
-      in
-    List.concat_map (go env) (env_formulas_to_list env |> List.map snd)
+    in go env f
 
-    let is_in_fv (env : 'm env) (name : string) : bool = List.mem name (fv env)
+    let fv_env (env : 'm env) : string list = List.concat_map (fv_formula env) (env_formulas_to_list env |> List.map snd)
+
+    let is_in_fv_env (env : 'm env) (name : string) : bool = List.mem name (fv_env env)
+    let is_in_fv_formula (env : 'm env) (f : 'm F.formula) (name : string) : bool = List.mem name (fv_formula env f)
+
+    let move_variable_to_z (env : 'm s env) (f : 'm s F.formula) (name : string) : 'm s env * 'm s F.formula =
+      let (assumptions, vars) = env in
+      let rec split_prefix_rev acc = function
+        | [] -> None
+        | ((n, _) as x) :: xs ->
+            if String.equal n name then Some (List.rev acc, x, xs)
+            else split_prefix_rev (x :: acc) xs
+      in
+      match split_prefix_rev [] vars with
+      | None -> failwith ("move_variable_to_z: variable '" ^ name ^ "' not found")
+      | Some ([], _, _) -> (env, f)
+      | Some (prefix, _, suffix) ->
+          let new_names =
+            name :: (prefix |> List.map fst) @ (suffix |> List.map fst)
+          in
+          let values = List.map snd vars in
+          let values = 
+          match values with
+          | [] -> []
+          | _::xs -> (Nat.Z : 'm s) :: xs
+          in let vars' = List.map2 (fun n v -> (n, v)) new_names values
+          in let pi x = F.Var (List.assoc (variable_name env x |> Option.get) vars')
+          in let assumptions' = List.map (fun (name, f) -> (name, F.subst pi f)) assumptions
+          in let f' = F.subst pi f 
+          in ((assumptions', vars'), f')
+
     let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
     let th_consequence (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
 
@@ -100,6 +137,15 @@ module Logic (T : Theory) = struct
     | ImpI       : 'm proof * string -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
     | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic
+    | TopI       : 'm proof_tactic
+    | ConjI      : 'm proof * 'm proof -> 'm proof_tactic
+    | ConjELeft  : 'm proof -> 'm proof_tactic
+    | ConjERight : 'm proof -> 'm proof_tactic
+    | DisjILeft  : 'm proof * 'm F.formula -> 'm proof_tactic
+    | DisjIRight : 'm proof * 'm F.formula -> 'm proof_tactic
+    | DisjE      : 'm proof * 'm proof * 'm proof -> 'm proof_tactic
+    | ExI        : string * 'm proof * 'm s F.formula * 'm F.term -> 'm proof_tactic
+    | ExE        : 'm proof * 'm s proof -> 'm proof_tactic
     and proof_any = Pf : 'm proof -> proof_any
     
     let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
@@ -113,6 +159,9 @@ module Logic (T : Theory) = struct
   
     let assumption_union (env1 : 'm env) (env2 : 'm env) : 'm env = 
       let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ e22)
+
+    let assumption_subtract (env : 'm env) (f : 'm F.formula) : 'm env = 
+      let (e1, e2) = env in (List.filter (fun (_, g) -> g <> f) e1, e2)
     
     
     (* TODO: Generalize *)
@@ -121,9 +170,11 @@ module Logic (T : Theory) = struct
       | Theorem th -> (th_assumptions th, th_consequence th)
       | Hole _ -> failwith "incomplete proof"
       | Generalize (x, pf) -> let th = proof_to_theorem pf in
-        if is_in_fv (th_assumptions th) x 
+        let env, f = th_assumptions th, th_consequence th in
+        if is_in_fv_env (env) x 
         then failwith "generalize: variable in fv" 
-        else failwith ""
+        else let (env, f) = move_variable_to_z env f x in
+        let env = down_env env in (env, Forall(x, f))
       | Specialize (pf, t) -> let th = proof_to_theorem pf in 
         begin match th_consequence th with
         | Forall(_, f) -> (th_assumptions th, F.subst_first_and_down t f)
@@ -143,7 +194,53 @@ module Logic (T : Theory) = struct
         begin match th_consequence th with
         | Bot -> (th_assumptions th, f)
         | _ -> failwith "BotE"
-      end
+        end
+      | TopI -> thm_top
+      | ConjI (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
+        (assumption_union (th_assumptions th1) (th_assumptions th2), And(th_consequence th1, th_consequence th2))
+      | ConjELeft pf -> let th = proof_to_theorem pf in 
+        begin match th_consequence th with
+        | And(f, _) -> (th_assumptions th, f)
+        | _ -> failwith "ConjELeft"
+        end
+      | ConjERight pf -> let th = proof_to_theorem pf in 
+        begin match th_consequence th with
+        | And(_, f) -> (th_assumptions th, f)
+        | _ -> failwith "ConjELeft"
+        end
+      | DisjILeft (pf, f) -> let th = proof_to_theorem pf in
+        (th_assumptions th, Or(th_consequence th, f))
+      | DisjIRight (pf, f) -> let th = proof_to_theorem pf in
+        (th_assumptions th, Or(f, th_consequence th))
+      | DisjE (pf1, pf2, pf3) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in let th3 = proof_to_theorem pf3 in
+        begin match th_consequence th1 with
+        | Or(f, g) -> let env = th_assumptions th1 in
+          let res = th_consequence th2 in 
+          if res = th_consequence th3 then
+            let env = assumption_union env (assumption_subtract (th_assumptions th2) f) in
+            let env = assumption_union env (assumption_subtract (th_assumptions th3) g) in
+            (env, res)
+          else 
+            failwith "DisjE: conclusions don't match"
+        | _ -> failwith "DisjE"
+        end
+      | ExI (x, pf, f, t) -> let th = proof_to_theorem pf in let g = th_consequence th in
+        if F.subst_first_and_down t f = g then (th_assumptions th, Exists(x, f))
+        else failwith "ExI: formulas don't match"
+      | ExE (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
+        begin match th_consequence th1 with
+        | Exists(_, f) -> 
+          let th2_env = th_assumptions th2 in
+          let x = variable_name th2_env Z |> Option.get in
+          let delta = assumption_subtract (th_assumptions th2) f in
+          let g = th_consequence th2 in
+          if is_in_fv_env delta x || is_in_fv_formula delta g x 
+          then 
+            failwith "ExE: Variable is free in the context"
+          else
+            (down_env delta, F.down_formula g)
+        | _ -> failwith "ExE: Formula not in Exists(...) form"
+        end
         
       let axiom_to_theorem (ax : T.axiom) : zero theorem = (empty_env, T.axiom ax)
   
@@ -198,16 +295,19 @@ module ProofZipper(T : Theory) = struct
     | ImpI (pf, f) -> Some (Z (CtxImpI (ctx, f), pf))
     | BotE (pf, f) -> Some (Z (CtxBotE (ctx, f), pf))
     | Specialize (pf, t) -> Some (Z (CtxSpecialize (ctx, t), pf))
+    | _ -> None
     
   let go_left ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
     match pf_tree pf with
     | Generalize _ | Theorem _ | Hole _ | Specialize _ | ImpI _ | BotE _ -> None
     | ImpE (pf1, pf2) -> Some (CtxImpELeft (ctx, pf2), pf1)
+    | _ -> None
 
   let go_right ((ctx, pf) : 'm proof_zipper) : 'm proof_zipper option =
     match pf_tree pf with
     | Generalize _ | Theorem _ | Hole _ | Specialize _ | ImpI _ | BotE _ -> None
     | ImpE (pf1, pf2) -> Some (CtxImpERight (ctx, pf1), pf2)
+    | _ -> None
 
 
   let rec first_hole : type m. m proof_zipper -> proof_zipper_any option = fun z ->
@@ -232,6 +332,7 @@ module ProofZipper(T : Theory) = struct
                 | Some zr -> first_hole zr
                 end
         end
+    | _ -> None
 
   let rec next_after : type m. m proof_zipper -> proof_zipper_any option = fun z ->
     let (ctx, pf) = z in

@@ -23,7 +23,9 @@ module Theorem (L : Language) (F : module type of Formulas(L)) : sig
     val get_variable   : 'm env -> string -> 'm option
     val env_formulas_to_list : 'm env -> (string * 'm F.formula) list
     val env_variables_to_list : 'm env -> (string * 'm) list
-    val is_in_fv : 'm env -> string -> bool 
+    val is_in_fv_env : 'm env -> string -> bool 
+    val is_in_fv_formula : 'm env -> 'm F.formula -> string -> bool
+    val move_variable_to_z : 'm s env -> 'm s F.formula -> string -> 'm s env * 'm s F.formula
     val th_assumptions : 'm theorem -> 'm env 
     val th_consequence : 'm theorem -> 'm F.formula 
     val pp_print_theorem : Format.formatter -> theorem_any -> unit
@@ -44,7 +46,16 @@ module Logic (T : Theory) : sig
     | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
     | ImpI       : 'm proof * string -> 'm proof_tactic
     | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
-    | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic 
+    | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic
+    | TopI       : 'm proof_tactic
+    | ConjI      : 'm proof * 'm proof -> 'm proof_tactic
+    | ConjELeft  : 'm proof -> 'm proof_tactic
+    | ConjERight : 'm proof -> 'm proof_tactic
+    | DisjILeft  : 'm proof * 'm F.formula -> 'm proof_tactic
+    | DisjIRight : 'm proof * 'm F.formula -> 'm proof_tactic
+    | DisjE      : 'm proof * 'm proof * 'm proof -> 'm proof_tactic
+    | ExI        : string * 'm proof * 'm s F.formula * 'm F.term -> 'm proof_tactic
+    | ExE        : 'm proof * 'm s proof -> 'm proof_tactic
     and proof_any = Pf : 'm proof -> proof_any
     
     val by_assumption : 'm env -> string -> ('m F.formula * 'm theorem) option

@@ -142,6 +142,12 @@ module Formulas (L : Language) = struct
       | Z -> Var Z
       | S x -> up_term (pi x)
 
+    let down_formula (f : 'm s formula) : 'm formula =
+      let pi : 'm s -> 'm term = fun x ->
+        match x with
+        | Z -> failwith "formula down: free variable occurs"
+        | S v -> Var v
+      in subst_down pi f
     
     type 'm print_env = 'm -> string
   
