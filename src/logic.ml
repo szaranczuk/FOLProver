@@ -13,43 +13,40 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
     (* TODO: Efficient environment *)
     type 'm env = (string * 'm F.formula) list * (string * 'm) list
-    and env_any = Z : 'm env -> env_any
+    and env_any = Z : 'm vartype env -> env_any
   
     type 'm theorem = 'm env * 'm F.formula
-    type theorem_any = Th : 'm theorem -> theorem_any
+    type theorem_any = Th : 'm vartype theorem -> theorem_any
   
-    let empty_env : 'm env = ([], [])
-    let thm_top   : 'm theorem = (empty_env, Top)
+    let empty_env : 'm vartype env = ([], [])
+    let thm_top   : 'm vartype theorem = (empty_env, Top)
 
     (* TODO: Name collisions *)
-    let add_assumption (env : 'm env) (name : string) (f : 'm F.formula) : 'm env =
+    let add_assumption (env : 'm vartype env) (name : string) (f : 'm vartype F.formula) : 'm vartype env =
       let (xs, ys) = env in ((name, f)::xs, ys)
 
-    let add_variable (env : 'm env) (name : string) : 'm s env = 
-      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, Z)::(List.map (fun (name, v) -> (name, S v)) ys))
+    let add_variable : type m. m vartype env -> string -> m s vartype env = fun env name ->
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (name, (VType Z : m s vartype))::(List.map (fun (name, v) -> (name, lift_vartype v)) ys))
     
+    let theorem_refl (env : 'm vartype env) (f : 'm vartype F.formula) (name : string) : 'm vartype theorem = let (_, vars) = env in (([(name, f)], vars), f)
 
 
-    let env_formulas_to_list (env : 'm env) : (string * 'm F.formula) list = fst env
-    let env_variables_to_list (env : 'm env) : (string * 'm) list = snd env
+    let env_formulas_to_list (env : 'm vartype env) : (string * 'm vartype F.formula) list = fst env
+    let env_variables_to_list (env : 'm vartype env) : (string * 'm vartype) list = snd env
 
-    let up_env (env : 'm env) : 'm s env = 
-      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, S v)) ys))
+    let up_env (env : 'm vartype env) : 'm s vartype env = 
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, lift_vartype v)) ys))
 
-    let down_env (env : 'm s env) : 'm env = 
-      let pi (x : 'm s) = 
-        match x with
-        | Z -> failwith "free variable occurs"
-        | S x -> x
-      in let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.down_formula f)) xs, (List.map (fun (name, v) -> (name, pi v)) ys))
+    let down_env (env : 'm s vartype env) : 'm vartype env = 
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.down_formula f)) xs, (List.map (fun (name, v) -> (name, lower_vartype v)) ys))
     
-    let get_assumption (env : 'm env) (name : string) : 'm F.formula option = List.assoc_opt name (fst env)
-    let get_variable (env : 'm env) (name : string) : 'm option = List.assoc_opt name (snd env)
+    let get_assumption (env : 'm vartype env) (name : string) : 'm vartype F.formula option = List.assoc_opt name (fst env)
+    let get_variable (env : 'm vartype env) (name : string) : 'm vartype option = List.assoc_opt name (snd env)
 
-    let variable_name (env : 'm env) (variable : 'm) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
+    let variable_name (env : 'm vartype env) (variable : 'm vartype) : string option = List.assoc_opt variable (List.map Pair.swap (snd env))
   
-    let fv_formula (env : 'm env) (f : 'm F.formula) : string list =
-      let rec fv_term : type m. m env -> m F.term -> string list = fun env t ->
+    let fv_formula (env : 'm vartype env) (f : 'm vartype F.formula) : string list =
+      let rec fv_term : type m. m vartype env -> m vartype F.term -> string list = fun env t ->
         match t with
         | Var x -> 
           begin match variable_name env x with
@@ -58,7 +55,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
         end
         | Fun (_, xs) -> natlist_concat_map (fv_term env) xs
       in
-      let rec go : type m. m env -> m F.formula -> string list = fun env f ->
+      let rec go : type m. m vartype env -> m vartype F.formula -> string list = fun env f ->
         match f with
         | Top | Bot -> []
         | And (f1, f2) | Or (f1, f2) | Imp(f1, f2) -> (go env f1) @ (go env f2)
@@ -66,18 +63,22 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
         | Rel (_, xs) -> natlist_concat_map (fv_term env) xs
     in go env f
 
-    let fv_env (env : 'm env) : string list = List.concat_map (fv_formula env) (env_formulas_to_list env |> List.map snd)
+    let fv_env (env : 'm vartype env) : string list = List.concat_map (fv_formula env) (env_formulas_to_list env |> List.map snd)
 
-    let is_in_fv_env (env : 'm env) (name : string) : bool = List.mem name (fv_env env)
-    let is_in_fv_formula (env : 'm env) (f : 'm F.formula) (name : string) : bool = List.mem name (fv_formula env f)
+    let is_in_fv_env (env : 'm vartype env) (name : string) : bool = List.mem name (fv_env env)
+    let is_in_fv_formula (env : 'm vartype env) (f : 'm vartype F.formula) (name : string) : bool = List.mem name (fv_formula env f)
 
-    let move_variable_to_z (env : 'm s env) (f : 'm s F.formula) (name : string) : 'm s env * 'm s F.formula =
+    let move_variable_to_z : type m. m vartype env -> m vartype F.formula -> string -> m vartype env * m vartype F.formula = fun env f name ->
       let (assumptions, vars) = env in
       let rec split_prefix_rev acc = function
         | [] -> None
         | ((n, _) as x) :: xs ->
             if String.equal n name then Some (List.rev acc, x, xs)
             else split_prefix_rev (x :: acc) xs
+      in
+      let shift_to_zero : type m. m vartype -> m vartype = 
+        function
+        | VType _ -> VType (Nat.Z)
       in
       match split_prefix_rev [] vars with
       | None -> failwith ("move_variable_to_z: variable '" ^ name ^ "' not found")
@@ -88,17 +89,22 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
           in
           let values = List.map snd vars in
           let values = 
+
           match values with
           | [] -> []
-          | _::xs -> (Nat.Z : 'm s) :: xs
+          | x::xs -> (shift_to_zero x) :: xs
+
           in let vars' = List.map2 (fun n v -> (n, v)) new_names values
           in let pi x = F.Var (List.assoc (variable_name env x |> Option.get) vars')
           in let assumptions' = List.map (fun (name, f) -> (name, F.subst pi f)) assumptions
           in let f' = F.subst pi f 
           in ((assumptions', vars'), f')
 
-    let th_assumptions  (th: 'm theorem) : 'm env = let (env, _) = th in env
-    let th_consequence (th: 'm theorem) : 'm F.formula = let (_, f) = th in f
+    let th_assumptions  (th: 'm vartype theorem) : 'm vartype env = let (env, _) = th in env
+    let th_consequence (th: 'm vartype theorem) : 'm vartype F.formula = let (_, f) = th in f
+    let up_theorem (name : string) (th : 'm vartype theorem) : 'm s vartype theorem =
+      let (env, f) = th in
+      (add_variable env name, F.up_formula f)
 
     let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
       let open Format in
@@ -128,43 +134,78 @@ module Logic (T : Theory) = struct
     module F = T.F
     open Theorem(T.L)(T.F)
   
+    type 'm local_thms = (string * 'm theorem) list
+
+    type 'm hole_env = 'm local_thms * 'm env
+  
+    let empty_hole_env = ([], empty_env)
+  
+    let env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = (List.map (fun (name, th) -> (name, th_consequence th)) (fst env), List.concat_map (fun (_, th) -> th_assumptions th |> env_variables_to_list) (fst env))
+    let add_assumption_hole (env : 'm vartype hole_env) (name : string) (f : 'm vartype F.formula) : 'm vartype hole_env = 
+      let(thms, env) = env in ((name, theorem_refl env f name) :: thms, env)
+    let add_variable_hole (env : 'm vartype hole_env) (name : string) : 'm s vartype hole_env = 
+      let (thms, env) = env in (List.map (fun (name, th) -> (name, up_theorem name th)) thms, add_variable env name)
+    let get_assumption_hole (env : 'm vartype hole_env) (name : string) : 'm vartype theorem option = List.assoc_opt name (fst env)
+
+    let get_variable_hole (env : 'm vartype hole_env) (name : string) : 'm vartype option = get_variable (snd env) name
+
+    let by_assumption_hole (env : 'm vartype hole_env) (name : string) : ('m vartype F.formula * 'm vartype theorem) option = 
+      match get_assumption_hole env name with
+      | None -> None
+      | Some th -> Some (th_consequence th, th)
+
+    let fv_env_hole (env : 'm vartype hole_env) : string list = let env = env_of_hole_env env in fv_env env
+    let is_in_fv_env_hole (env : 'm vartype hole_env) (name : string) : bool = List.mem name (fv_env_hole env)
+    (* TODO: More efficient *)
+    let is_in_fv_formula_hole (env : 'm vartype hole_env) (f : 'm vartype F.formula) (name : string) : bool = List.mem name (fv_formula (env_of_hole_env env) f)
+    let move_variable_to_z_hole (env : 'm vartype hole_env) (f : 'm vartype F.formula) (name : string) : 'm vartype hole_env * 'm vartype F.formula =
+      let (thms, base_env) = env in
+      let thms' =
+        thms
+        |> List.map (fun (th_name, th) ->
+             let (env', f') = move_variable_to_z (th_assumptions th) (th_consequence th) name in
+             (th_name, (env', f')))
+      in
+      let (base_env', f') = move_variable_to_z base_env f name in
+      ((thms', base_env'), f')
+  
     type 'm proof = 'm proof_tactic
     and _ proof_tactic = 
-    | Theorem    : 'm theorem -> 'm proof_tactic
-    | Hole       : 'm env * 'm F.formula -> 'm proof_tactic
-    | Generalize : string * 'm s proof -> 'm proof_tactic
-    | Specialize : 'm proof * 'm F.term -> 'm proof_tactic
-    | ImpI       : 'm proof * string -> 'm proof_tactic
-    | ImpE       : 'm proof * 'm proof -> 'm proof_tactic
-    | BotE       : 'm proof * 'm F.formula -> 'm proof_tactic
-    | TopI       : 'm proof_tactic
-    | ConjI      : 'm proof * 'm proof -> 'm proof_tactic
-    | ConjELeft  : 'm proof -> 'm proof_tactic
-    | ConjERight : 'm proof -> 'm proof_tactic
-    | DisjILeft  : 'm proof * 'm F.formula -> 'm proof_tactic
-    | DisjIRight : 'm proof * 'm F.formula -> 'm proof_tactic
-    | DisjE      : 'm proof * 'm proof * 'm proof -> 'm proof_tactic
-    | ExI        : string * 'm proof * 'm s F.formula * 'm F.term -> 'm proof_tactic
-    | ExE        : 'm proof * 'm s proof -> 'm proof_tactic
-    and proof_any = Pf : 'm proof -> proof_any
+    | Theorem    : 'm vartype theorem -> 'm vartype proof_tactic
+    | Hole       : 'm vartype hole_env * 'm vartype F.formula -> 'm vartype proof_tactic
+    | Generalize : string * 'm s vartype proof -> 'm vartype proof_tactic
+    | Specialize : 'm vartype proof * 'm vartype F.term -> 'm vartype proof_tactic
+    | ImpI       : 'm vartype proof * string -> 'm vartype proof_tactic
+    | ImpE       : 'm vartype proof * 'm vartype proof -> 'm vartype proof_tactic
+    | BotE       : 'm vartype proof * 'm vartype F.formula -> 'm vartype proof_tactic
+    | TopI       : 'm vartype proof_tactic
+    | ConjI      : 'm vartype proof * 'm vartype proof -> 'm vartype proof_tactic
+    | ConjELeft  : 'm vartype proof -> 'm vartype proof_tactic
+    | ConjERight : 'm vartype proof -> 'm vartype proof_tactic
+    | DisjILeft  : 'm vartype proof * 'm vartype F.formula -> 'm vartype proof_tactic
+    | DisjIRight : 'm vartype proof * 'm vartype F.formula -> 'm vartype proof_tactic
+    | DisjE      : 'm vartype proof * 'm vartype proof * 'm vartype proof -> 'm vartype proof_tactic
+    | ExI        : string * 'm vartype proof * 'm s vartype F.formula * 'm vartype F.term -> 'm vartype proof_tactic
+    | ExE        : 'm vartype proof * 'm s vartype proof -> 'm vartype proof_tactic
+    and proof_any = Pf : 'm vartype proof -> proof_any
     
-    let pf_tree (t : 'm proof)    : 'm proof_tactic =  t
+    let pf_tree (t : 'm vartype proof)    : 'm vartype proof_tactic =  t
   
-    let new_proof (env : 'm env) (f : 'm F.formula) : 'm proof = Hole(env, f)
+    let new_proof (env : 'm vartype hole_env) (f : 'm vartype F.formula) : 'm vartype proof = Hole(env, f)
   
-    let by_assumption (env : 'm env) (name : string) : ('m F.formula * 'm theorem) option = 
+    let by_assumption (env : 'm vartype env) (name : string) : ('m vartype F.formula * 'm vartype theorem) option = 
       match get_assumption env name with
       | None -> None
       | Some f -> Some (f, (env, f))
   
-    let assumption_union (env1 : 'm env) (env2 : 'm env) : 'm env = 
+    let assumption_union (env1 : 'm vartype env) (env2 : 'm vartype env) : 'm vartype env = 
       let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ e22)
 
-    let assumption_subtract (env : 'm env) (f : 'm F.formula) : 'm env = 
+    let assumption_subtract (env : 'm vartype env) (f : 'm vartype F.formula) : 'm vartype env = 
       let (e1, e2) = env in (List.filter (fun (_, g) -> g <> f) e1, e2)
     
     
-    let rec proof_to_theorem : type m. m proof -> m theorem = fun pf ->
+    let rec proof_to_theorem : type m. m vartype proof -> m vartype theorem = fun pf ->
       match pf_tree pf with
       | Theorem th -> (th_assumptions th, th_consequence th)
       | Hole _ -> failwith "incomplete proof"
@@ -230,7 +271,7 @@ module Logic (T : Theory) = struct
         begin match th_consequence th1 with
         | Exists(_, f) -> 
           let th2_env = th_assumptions th2 in
-          let x = variable_name th2_env Z |> Option.get in
+          let x = variable_name th2_env (VType Z) |> Option.get in
           let delta = assumption_subtract (th_assumptions th2) f in
           let g = th_consequence th2 in
           if is_in_fv_env delta x || is_in_fv_formula delta g x 
@@ -241,7 +282,7 @@ module Logic (T : Theory) = struct
         | _ -> failwith "ExE: Formula not in Exists(...) form"
         end
         
-      let axiom_to_theorem (ax : T.axiom) : zero theorem = (empty_env, T.axiom ax)
+      let axiom_to_theorem (ax : T.axiom) : zero vartype theorem = (empty_env, T.axiom ax)
   
     let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
     let debug_create_env (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) = (env1, env2)
@@ -259,32 +300,32 @@ module ProofZipper(T : Theory) = struct
 
   type _ proof_ctx = 
   | Root
-  | CtxGeneralize : 'm proof_ctx * string -> ('m s) proof_ctx
-  | CtxSpecialize : 'm proof_ctx * 'm F.term -> 'm proof_ctx
-  | CtxImpI       : 'm proof_ctx * string -> 'm proof_ctx
-  | CtxImpELeft   : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxImpERight  : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxBotE       : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
-  | CtxConjILeft  : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxConjIRight : 'm proof_ctx * 'm proof -> 'm proof_ctx
-  | CtxConjELeft  : 'm proof_ctx -> 'm proof_ctx
-  | CtxConjERight : 'm proof_ctx -> 'm proof_ctx
-  | CtxDisjILeft  : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
-  | CtxDisjIRight : 'm proof_ctx * 'm F.formula -> 'm proof_ctx
-  | CtxDisjEFirst : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
-  | CtxDisjESecond : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
-  | CtxDisjEThird : 'm proof_ctx * 'm proof * 'm proof -> 'm proof_ctx
-  | CtxExI        : 'm proof_ctx * string * 'm s F.formula * 'm F.term -> 'm proof_ctx
-  | CtxExELeft    : 'm proof_ctx * 'm s proof -> 'm proof_ctx
-  | CtxExERight   : 'm proof_ctx * 'm proof -> ('m s) proof_ctx
+  | CtxGeneralize : 'm vartype proof_ctx * string -> ('m s) vartype proof_ctx
+  | CtxSpecialize : 'm vartype proof_ctx * 'm vartype F.term -> 'm vartype proof_ctx
+  | CtxImpI       : 'm vartype proof_ctx * string -> 'm vartype proof_ctx
+  | CtxImpELeft   : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxImpERight  : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxBotE       : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
+  | CtxConjILeft  : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxConjIRight : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxConjELeft  : 'm vartype proof_ctx -> 'm vartype proof_ctx
+  | CtxConjERight : 'm vartype proof_ctx -> 'm vartype proof_ctx
+  | CtxDisjILeft  : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
+  | CtxDisjIRight : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
+  | CtxDisjEFirst : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxDisjESecond : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxDisjEThird : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
+  | CtxExI        : 'm vartype proof_ctx * string * 'm s vartype F.formula * 'm vartype F.term -> 'm vartype proof_ctx
+  | CtxExELeft    : 'm vartype proof_ctx * 'm s vartype proof -> 'm vartype proof_ctx
+  | CtxExERight   : 'm vartype proof_ctx * 'm vartype proof -> ('m s) vartype proof_ctx
 
   and 'm proof_zipper = 'm proof_ctx * 'm proof
-  and proof_zipper_any = Z : 'm proof_zipper -> proof_zipper_any
+  and proof_zipper_any = Z : 'm vartype proof_zipper -> proof_zipper_any
 
-  let get_ctx ((ctx, _) : 'm proof_zipper) : 'm proof_ctx = ctx
-  let get_pf  ((_, pf) : 'm proof_zipper) : 'm proof = pf
+  let get_ctx ((ctx, _) : 'm vartype proof_zipper) : 'm vartype proof_ctx = ctx
+  let get_pf  ((_, pf) : 'm vartype proof_zipper) : 'm vartype proof = pf
 
-  let go_up : type m. m proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
+  let go_up : type m. m vartype proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
     match ctx with
     | Root -> None
     | CtxGeneralize (ctx', x) -> Some (Z (ctx', Generalize (x, pf)))
@@ -306,12 +347,12 @@ module ProofZipper(T : Theory) = struct
     | CtxExELeft (ctx', pf2) -> Some (Z (ctx', ExE (pf, pf2)))
     | CtxExERight (ctx', pf1) -> Some (Z (ctx', ExE (pf1, pf)))
 
-  let rec goto_root : type m. m proof_zipper -> proof_zipper_any = fun z ->
+  let rec goto_root : type m. m vartype proof_zipper -> proof_zipper_any = fun z ->
     match go_up z with
     | None -> Z z
     | Some (Z z') -> goto_root z'
     
-  let go_down ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
+  let go_down ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
     | Theorem _ | Hole _ | TopI -> None
     | Generalize (x, pf) -> Some (Z (CtxGeneralize (ctx, x), pf))
@@ -328,7 +369,7 @@ module ProofZipper(T : Theory) = struct
     | DisjE (pf1, pf2, pf3) -> Some (Z (CtxDisjEFirst (ctx, pf2, pf3), pf1))
     | ExE (pf1, pf2) -> Some (Z (CtxExELeft (ctx, pf2), pf1))
     
-  let go_left ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
+  let go_left ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
     | ImpE (pf1, pf2) -> Some (Z (CtxImpELeft (ctx, pf2), pf1))
     | ConjI (pf1, pf2) -> Some (Z (CtxConjILeft (ctx, pf2), pf1))
@@ -336,7 +377,7 @@ module ProofZipper(T : Theory) = struct
     | ExE (pf1, pf2) -> Some (Z (CtxExELeft (ctx, pf2), pf1))
     | _ -> None
 
-  let go_right ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
+  let go_right ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
     match pf_tree pf with
     | ImpE (pf1, pf2) -> Some (Z (CtxImpERight (ctx, pf1), pf2))
     | ConjI (pf1, pf2) -> Some (Z (CtxConjIRight (ctx, pf1), pf2))
@@ -345,7 +386,7 @@ module ProofZipper(T : Theory) = struct
     | _ -> None
 
 
-  let rec next_after : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+  let rec next_after : type m. m vartype proof_zipper -> proof_zipper_any option = fun z ->
     let (ctx, pf) = z in
     match ctx with
     | Root -> None
@@ -362,7 +403,7 @@ module ProofZipper(T : Theory) = struct
         | Some (Z parent) -> next_after parent
         end
 
-  and first_hole : type m. m proof_zipper -> proof_zipper_any option = fun z ->
+  and first_hole : type m. m vartype proof_zipper -> proof_zipper_any option = fun z ->
     match get_pf z with
     | Hole _ -> Some (Z z)
     | _ ->
@@ -375,17 +416,17 @@ module ProofZipper(T : Theory) = struct
             end
         end
 
-  let next_hole ((ctx, pf) : 'm proof_zipper) : proof_zipper_any option =
+  let next_hole ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
     match next_after (ctx, pf) with
     | None -> None
     | Some (Z z) -> first_hole z
   
-  let to_goal (zipper : 'm proof_zipper) : proof_zipper_any =
+  let to_goal (zipper : 'm vartype proof_zipper) : proof_zipper_any =
     match first_hole zipper with
     | Some ret -> ret
     | None -> Z zipper
     
-  let goal (zipper : 'm proof_zipper) : ('m env * 'm F.formula) option =
+  let goal (zipper : 'm vartype proof_zipper) : ('m vartype hole_env * 'm vartype F.formula) option =
     match get_pf zipper with
     | Hole (env, f) -> Some (env, f)
     | _ -> None
@@ -399,6 +440,7 @@ module ProofZipper(T : Theory) = struct
       match goal pf with
       | None -> Format.pp_print_string fmtr "No more subgoals"
       | Some(env, f) ->
+        let env = env_of_hole_env env in
         Format.pp_open_vbox fmtr (-100);
         env |> env_formulas_to_list |> List.iter (fun (name, f) ->
           Format.pp_print_cut fmtr ();

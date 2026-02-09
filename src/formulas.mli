@@ -35,34 +35,34 @@ module MakeLanguage(_ : LanguageScheme) : Language
 module Formulas (_ : Language) : sig
     open Symbols
     type _ term =
-    | Var : 'm -> 'm term
-    | Fun : ('n nat_s) funsym * ('m term, ('n nat_s)) natlist -> 'm term
+    | Var : 'm vartype -> 'm vartype term
+    | Fun : ('n nat_s) funsym * ('m vartype term, ('n nat_s)) natlist -> 'm vartype term
     type _ formula =
     | Top | Bot
-    | And    : 'm formula * 'm formula -> 'm formula
-    | Or     : 'm formula * 'm formula -> 'm formula
-    | Imp    : 'm formula * 'm formula -> 'm formula
-    | Forall : string * ('m s) formula -> 'm formula
-    | Exists : string * ('m s) formula -> 'm formula
-    | Rel    : ('n nat_s) relsym * ('m term, ('n nat_s)) natlist -> 'm formula
+    | And    : 'm vartype formula * 'm vartype formula -> 'm vartype formula
+    | Or     : 'm vartype formula * 'm vartype formula -> 'm vartype formula
+    | Imp    : 'm vartype formula * 'm vartype formula -> 'm vartype formula
+    | Forall : string * ('m s) vartype formula -> 'm vartype formula
+    | Exists : string * ('m s) vartype formula -> 'm vartype formula
+    | Rel    : ('n nat_s) relsym * ('m vartype term, ('n nat_s)) natlist -> 'm vartype formula
 
-    type cformula = zero formula
+    type cformula = zero vartype formula
     
-    val subst : ('m -> 'm term) -> 'm formula -> 'm formula
-    val subst_term : ('m -> 'm term) -> 'm term -> 'm term 
-    val extenv : ('m -> 'm term) -> ('m s -> 'm s term) 
-    val up_term : 'm term -> 'm s term
-    val subst_down : ('m s -> 'm term) -> 'm s formula -> 'm formula 
-    val subst_first_and_down : 'm term -> 'm s formula -> 'm formula
+    val subst : ('m vartype -> 'm vartype term) -> 'm vartype formula -> 'm vartype formula
+    val subst_term : ('m vartype -> 'm vartype term) -> 'm vartype term -> 'm vartype term 
+    val extenv : ('m vartype -> 'm vartype term) -> ('m s vartype -> 'm s vartype term) 
+    val up_term : 'm vartype term -> 'm s vartype term
+    val subst_down : ('m s vartype -> 'm vartype term) -> 'm s vartype formula -> 'm vartype formula 
+    val subst_first_and_down : 'm vartype term -> 'm s vartype formula -> 'm vartype formula
 
-    val up_formula : 'm formula -> 'm s formula
-    val down_formula : 'm s formula -> 'm formula
+    val up_formula : 'm vartype formula -> 'm s vartype formula
+    val down_formula : 'm s vartype formula -> 'm vartype formula
 
     type 'm print_env = 'm -> string
 
     val string_of_term :    'm print_env -> 'm term -> string
-    val string_of_formula : 'm print_env -> 'm formula -> string
+    val string_of_formula : 'm vartype print_env -> 'm vartype formula -> string
     val string_of_cformula : cformula -> string
-    val pp_print_formula  :  Format.formatter -> 'm print_env -> 'm formula -> unit
+    val pp_print_formula  :  Format.formatter -> 'm vartype print_env -> 'm vartype formula -> unit
     val pp_print_cformula  :  Format.formatter -> cformula -> unit
 end

@@ -15,5 +15,5 @@ module ProverAPI(T : Theory) = struct
     let assumptions = List.map (fun (name, f) -> (name, Parser.parse_formula_env_exn env f)) assumptions in
     let env = List.fold_left (fun env (name, f) -> add_assumption env name f) env assumptions in
     let consequence = Parser.parse_formula_env_exn env consequence in
-    PZ.Z (PZ.Root, new_proof env consequence)
+    PZ.Z (PZ.Root, new_proof ([], env) consequence)
 end

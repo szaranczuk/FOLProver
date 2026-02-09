@@ -5,7 +5,19 @@ type zero = |
 (* Z (S Z) (S (S Z)) \in zero s s*)
 type _ s =
   | Z : 'a s
-  | S : 'a -> 'a s
+  | S : 'a s -> 'a s s
+  
+type _ vartype =
+  | VType : 'a s -> 'a s vartype
+
+let lift_vartype : type m. m vartype -> m s vartype = fun v -> 
+  match v with
+  | VType v -> VType (S v)
+
+let lower_vartype : type m. m s vartype -> m vartype = fun v -> 
+  match v with
+  | VType Z -> failwith "lower_vartype: cannot lower Z"
+  | VType (S x) -> VType x
 
 (* NS (NS Z)* \in zero nat_s nat_s *)
 type _ nat_s =

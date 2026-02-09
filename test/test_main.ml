@@ -31,7 +31,7 @@ let test_rejects_unknown_relation () =
 let test_soundness_1 () =
   let input = "∃x.∀y. =(y, x)" in
   let expected_output = let open F in 
-  Exists("x", Forall("y", Rel(L.relsym "=" (NS (NS Z)) |> Option.get, Cons(Var Z, Cons (Var (S Z), Nil))))) in
+  Exists("x", Forall("y", Rel(L.relsym "=" (NS (NS Z)) |> Option.get, Cons(Var (VType Z), Cons (Var (VType (S Z)), Nil))))) in
   match P.parse_formula input with
   | Ok f -> if f = expected_output then () else 
     begin match P.parse_untyped input with

@@ -57,20 +57,20 @@ end
 module Formulas (L : Language) = struct
   open Symbols
     type _ term =
-    | Var : 'm -> 'm term
-    | Fun : ('n nat_s) funsym * ('m term, ('n nat_s)) natlist -> 'm term
+    | Var : 'm vartype -> 'm vartype term
+    | Fun : ('n nat_s) funsym * ('m vartype term, ('n nat_s)) natlist -> 'm vartype term
     type _ formula =
     | Top | Bot
-    | And    : 'm formula * 'm formula -> 'm formula
-    | Or     : 'm formula * 'm formula -> 'm formula
-    | Imp    : 'm formula * 'm formula -> 'm formula
-    | Forall : string * ('m s) formula -> 'm formula
-    | Exists : string * ('m s) formula -> 'm formula
-    | Rel    : ('n nat_s) relsym * ('m term, ('n nat_s)) natlist -> 'm formula
+    | And    : 'm vartype formula * 'm vartype formula -> 'm vartype formula
+    | Or     : 'm vartype formula * 'm vartype formula -> 'm vartype formula
+    | Imp    : 'm vartype formula * 'm vartype formula -> 'm vartype formula
+    | Forall : string * ('m s) vartype formula -> 'm vartype formula
+    | Exists : string * ('m s) vartype formula -> 'm vartype formula
+    | Rel    : ('n nat_s) relsym * ('m vartype term, ('n nat_s)) natlist -> 'm vartype formula
         
-    type cformula = zero formula
-
-    let rec subst : type m. (m -> m term) -> m formula -> m formula = fun pi f ->
+    type cformula = zero vartype formula
+  
+    let rec subst : type m. (m vartype -> m vartype term) -> m vartype formula -> m vartype formula = fun pi f ->
       match f with
       | Top | Bot -> f
       | And (f1, f2) -> And (subst pi f1, subst pi f2)
@@ -80,20 +80,20 @@ module Formulas (L : Language) = struct
       | Exists (x, f) -> Exists(x, subst (extenv pi) f)
       | Rel (r, xs) -> Rel(r, natlist_iter (subst_term pi) xs)
 
-    and subst_term : type m. (m -> m term) -> m term -> m term = fun pi t ->
+    and subst_term : type m. (m vartype -> m vartype term) -> m vartype term -> m vartype term = fun pi t ->
       match t with
       | Var m -> pi m
       | Fun(f, xs) -> Fun(f, natlist_iter (subst_term pi) xs)
-    and extenv : type m. (m -> m term) -> (m s -> m s term) = fun pi ->
+    and extenv : type m. (m vartype -> m vartype term) -> (m s vartype -> m s vartype term) = fun pi ->
       function
-      | Z -> Var Z
-      | S x -> up_term (pi x)
-    and up_term : type m. m term -> m s term = 
+      | VType Z -> Var (VType Z)
+      | VType (S x) -> up_term (pi (VType x))
+    and up_term : type m. m vartype term -> m s vartype term = 
       function
-      | Var x -> Var (S x)
+      | (Var VType x) -> Var (VType (S x))
       | Fun (f, xs) -> Fun(f, natlist_iter up_term xs)
 
-    let rec subst_down : type m. (m s -> m term) -> m s formula -> m formula = fun pi f ->
+    let rec subst_down : type m. (m s vartype -> m vartype term) -> m s vartype formula -> m vartype formula = fun pi f ->
       match f with
       | Top -> Top
       | Bot -> Bot
@@ -103,24 +103,24 @@ module Formulas (L : Language) = struct
       | Forall (x, f) -> Forall(x, subst_down (extenv_down pi) f)
       | Exists (x, f) -> Exists(x, subst_down (extenv_down pi) f)
       | Rel (r, xs) -> Rel(r, natlist_iter (subst_term_down pi) xs)
-    and extenv_down : type m. (m s -> m term) -> (m s s -> m s term) = fun pi ->
+    and extenv_down : type m. (m s vartype -> m vartype term) -> (m s s vartype -> m s vartype term) = fun pi ->
       function
-      | Z -> Var Z
-      | S x -> up_term (pi x)
-    and subst_term_down : type m. (m s -> m term) -> m s term -> m term = fun pi t ->
+      | VType Z -> Var (VType Z)
+      | VType (S x) -> up_term (pi (VType x))
+    and subst_term_down : type m. (m s vartype -> m vartype term) -> m s vartype term -> m vartype term = fun pi t ->
       match t with
       | Var m -> pi m
       | Fun(f, xs) -> Fun(f, natlist_iter (subst_term_down pi) xs)
     
-    let subst_first_and_down (t : 'm term) (f : 'm s formula) : 'm formula =
-      let pi : 'm s -> 'm term = fun x ->
+    let subst_first_and_down : type m. m vartype term -> m s vartype formula -> m vartype formula = fun t f ->
+      let pi : m s vartype -> m vartype term = fun x ->
         match x with
-        | Z -> t
-        | S v -> Var v
+        | VType Z -> t
+        | VType (S v) -> Var (VType v)
       in subst_down pi f
 
-    let rec up_formula (f : 'm formula) : 'm s formula =
-      let rec go : type m. (m -> m s term) -> m formula -> m s formula = fun pi ->
+    let rec up_formula : type m. m vartype formula -> m s vartype formula = fun f ->
+      let rec go : type m. (m vartype -> m s vartype term) -> m vartype formula -> m s vartype formula = fun pi ->
         function
         | Top -> Top
         | Bot -> Bot
@@ -130,31 +130,33 @@ module Formulas (L : Language) = struct
         | Forall (x, f) -> Forall(x, go (extenv_up pi) f)
         | Exists (x, f) -> Exists(x, go (extenv_up pi) f)
         | Rel (r, xs) -> Rel(r, natlist_iter (subst_term_up pi) xs)
-      in go (fun x -> Var (S x)) f
+      in go (fun (x : m vartype) -> 
+        match x with
+        | VType x -> Var (VType (S x))) f
 
-    and subst_term_up : type m. (m -> m s term) -> m term -> m s term = fun pi ->
+    and subst_term_up : type m. (m vartype -> m s vartype term) -> m vartype term -> m s vartype term = fun pi ->
       function
       | Var m -> pi m
       | Fun(f, xs) -> Fun(f, natlist_iter (subst_term_up pi) xs)
 
-    and extenv_up : type m. (m -> m s term) -> (m s -> m s s term) = fun pi ->
+    and extenv_up : type m. (m vartype -> m s vartype term) -> (m s vartype -> m s s vartype term) = fun pi ->
       function
-      | Z -> Var Z
-      | S x -> up_term (pi x)
+      | VType Z -> Var (VType Z)
+      | VType (S x) -> up_term (pi (VType x))
 
-    let down_formula (f : 'm s formula) : 'm formula =
-      let pi : 'm s -> 'm term = fun x ->
+    let down_formula : type m. m s vartype formula -> m vartype formula = fun f ->
+      let pi : m s vartype -> m vartype term = fun x ->
         match x with
-        | Z -> failwith "formula down: free variable occurs"
-        | S v -> Var v
+        | VType Z -> failwith "formula down: free variable occurs"
+        | VType (S v) -> Var (VType v)
       in subst_down pi f
     
     type 'm print_env = 'm -> string
   
-    let print_env_add (env : 'm print_env) (s : string) : 'm s print_env = 
+    let print_env_add : type m. m vartype print_env -> string -> m s vartype print_env = fun env s ->
       function
-      | Z -> s
-      | S x -> env x
+      | VType Z -> s
+      | VType (S x) -> env (VType x)
 
     let rec string_of_term : type m. m print_env -> m term -> string = fun env ->
       function
@@ -166,7 +168,7 @@ module Formulas (L : Language) = struct
           | _ -> Printf.sprintf "%s(%s)" (string_of_funsym f) (String.concat ", " args)
 
     (* TODO: Lepszy printing (glownie nawiasy) *)
-    let rec string_of_formula : type m. m print_env -> m formula -> string = fun env ->
+    let rec string_of_formula : type m. m vartype print_env -> m vartype formula -> string = fun env ->
       function
       | Top -> "⊤"
       | Bot -> "⊥"
@@ -185,6 +187,6 @@ module Formulas (L : Language) = struct
     let pp_print_cformula (fmtr : Format.formatter) (f : cformula) : unit =
       Format.pp_print_string fmtr (string_of_cformula f)
 
-    let pp_print_formula (fmtr : Format.formatter) (env : 'm print_env) (f : 'm formula) : unit = 
+    let pp_print_formula : type m. Format.formatter -> m vartype print_env -> m vartype formula -> unit = fun fmtr env f ->
       Format.pp_print_string fmtr (string_of_formula env f)
 end

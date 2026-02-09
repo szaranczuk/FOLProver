@@ -28,7 +28,7 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
         Printf.sprintf "Invalid arity for %s symbol '%s': got %d, expected one of {%s}" kind
           name got (format_arities allowed)
 
-  let rec compile_term : type m. m env -> Formula_ast.term -> (m F.term, string) result =
+  let rec compile_term : type m. m vartype env -> Formula_ast.term -> (m vartype F.term, string) result =
    fun env term ->
     match term with
     | Formula_ast.Var name -> (
@@ -48,8 +48,7 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
             let allowed = arities_for_name name L.funsym_list in
             Error (wrong_arity_message "function" name arity allowed))
 
-  and compile_terms : type m.
-      m env -> Formula_ast.term list -> (m F.term list, string) result =
+  and compile_terms : type m. m vartype env -> Formula_ast.term list -> (m vartype F.term list, string) result =
    fun env terms ->
     match terms with
     | [] -> Ok []
@@ -58,8 +57,7 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
         let* ts = compile_terms env ts in
         Ok (t :: ts)
 
-  let rec compile_formula : type m.
-      m env -> Formula_ast.formula -> (m F.formula, string) result =
+  let rec compile_formula : type m. m vartype env -> Formula_ast.formula -> (m vartype F.formula, string) result =
    fun env formula ->
     match formula with
     | Formula_ast.Top -> Ok F.Top

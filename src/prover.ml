@@ -1,4 +1,5 @@
 open Logic
+open Nat
 
 module ProverKernel(T : Theory) = struct
   module L = T.L
@@ -11,11 +12,11 @@ module ProverKernel(T : Theory) = struct
     let ctx = get_ctx zipper in
     match goal zipper with
     | None -> failwith "intro"
-    | Some (env, (Imp(f, g))) -> Z (CtxImpI (ctx, name), new_proof (add_assumption env name f) g)
-    | Some (env, (Forall(x, f))) -> Z (CtxGeneralize (ctx, x), new_proof (add_variable env name) f)
+    | Some (env, (Imp(f, g))) -> Z (CtxImpI (ctx, name), new_proof (add_assumption_hole env name f) g)
+    | Some (env, (Forall(x, f))) -> Z (CtxGeneralize (ctx, x), new_proof (add_variable_hole env name) f)
     | _ -> failwith "intro"
     
-  let rec aux_apply (env : 'm env) (phi : 'm F.formula) (f : 'm F.formula) (f_pf : 'm proof) ((ctx, pf) : 'm proof_zipper) =
+  let rec aux_apply (env : 'm vartype hole_env) (phi : 'm vartype F.formula) (f : 'm vartype F.formula) (f_pf : 'm vartype proof) ((ctx, pf) : 'm vartype proof_zipper) =
     match f with
     | f when f = phi -> (ctx, f_pf)
     | Bot -> (ctx, BotE (f_pf, phi))
@@ -33,8 +34,6 @@ module ProverKernel(T : Theory) = struct
 let is_subset (_ : 'm env) (_ : 'm env) : bool = true
     
 
-(* TODO: next_hole prawdopodobnie lekko zjebany *)
-    
 (* TODO: finding goal can be written in monadic style *)
 
 let apply f pf =
@@ -49,7 +48,7 @@ let apply_assm (name : string) ((Z pf) : proof_zipper_any) : proof_zipper_any =
         match goal pf with
         | Some g -> g
         | None -> failwith "apply_assm"
-    in match by_assumption env name with
+    in match by_assumption_hole env name with
     | Some (f, th) -> aux_apply env phi f (Theorem th) pf |> to_goal
     | None -> failwith "apply_assm invalid name"
 
@@ -58,7 +57,7 @@ let apply_thm (thm : 'm theorem) (pf : 'm proof_zipper) : proof_zipper_any =
         match goal pf with
         | Some g -> g
         | None -> failwith "apply_thm"
-    in if is_subset (th_assumptions thm) env then 
+    in if is_subset (th_assumptions thm) (env_of_hole_env env) then 
         aux_apply env phi (th_consequence thm) (Theorem(thm)) pf |> to_goal else failwith "apply_thm"
         
 let specialize_aux (f : 'm F.formula) (f_pf : 'm proof) (t : 'm F.term) (pf : 'm proof_zipper) : proof_zipper_any =
@@ -72,7 +71,7 @@ let specialize_aux (f : 'm F.formula) (f_pf : 'm proof) (t : 'm F.term) (pf : 'm
         begin match F.subst_first_and_down t f with
         | f when f = phi -> (CtxSpecialize(ctx, t), f_pf) |> to_goal
         | _ -> failwith "specialize"
-    end
+        end
     | _ -> failwith "specialize"
 
 let specialize (f : 'm F.formula) (t : 'm F.term) (pf : 'm proof_zipper) = 
@@ -87,7 +86,26 @@ let specialize_assm (name : string) (t : 'm F.term) (pf : 'm proof_zipper) =
         match goal pf with
         | Some g -> g
         | None -> failwith "specialize"
-    in match by_assumption env name with
+    in match by_assumption_hole env name with
     | Some (f, thm) -> specialize_aux f (Theorem(thm)) t pf
     | None -> failwith "specialize_assm"
+
+(*let generalize_assm (name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, f) = 
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "specialize: goal not selected"
+    in let ctx = get_ctx pf in
+    match get_assumption_hole env name with
+    | Some th -> 
+        if is_in_fv_env_hole env name then 
+            failwith "generalize_assm: free variable occurs"
+        else 
+            begin match f with
+            | Forall(name', g) when name' = name && g = th_consequence th -> 
+                (CtxGeneralize (ctx, name), Theorem(th)) |> to_goal
+            | _ -> failwith "generalize: goal dont match"
+            end
+    | _ -> failwith "generalize"
+*)
 end
