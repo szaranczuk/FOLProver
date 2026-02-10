@@ -44,6 +44,7 @@ module Logic (T : Theory) : sig
     type 'm local_thms = (string * 'm theorem) list
     type 'm hole_env = 'm local_thms * 'm env
     val empty_hole_env : 'm vartype hole_env
+    val variable_env_of_hole_env : 'm vartype hole_env -> 'm vartype env
     val print_env_of_hole_env : 'm vartype hole_env -> 'm vartype F.print_env
 
     val env_of_hole_env     : 'm vartype hole_env -> 'm vartype env 

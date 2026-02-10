@@ -83,7 +83,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
       let rec split_prefix_rev acc = function
         | [] -> None
         | ((n, _) as x) :: xs ->
-            if String.equal n name then Some (List.rev acc, x, xs)
+            if n = name then Some (List.rev acc, x, xs)
             else split_prefix_rev (x :: acc) xs
       in
       let shift_to_zero : type m. m vartype -> m vartype = 
@@ -154,12 +154,13 @@ module Logic (T : Theory) = struct
   
     let empty_hole_env = ([], empty_env)
     let print_env_of_hole_env (env : 'm vartype hole_env) : 'm vartype F.print_env = fun x -> variable_name (snd env) x |> Option.get
+    let variable_env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = snd env
       
-    let env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = (List.map (fun (name, th) -> (name, th_consequence th)) (fst env), List.concat_map (fun (_, th) -> th_assumptions th |> env_variables_to_list) (fst env))
+    let env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = (List.map (fun (name, th) -> (name, th_consequence th)) (fst env), snd env |> env_variables_to_list)
     let add_assumption_hole (env : 'm vartype hole_env) (name : string) (f : 'm vartype F.formula) : 'm vartype hole_env = 
       let(thms, env) = env in ((name, theorem_refl env f name) :: thms, env)
     let add_variable_hole (env : 'm vartype hole_env) (name : string) : 'm s vartype hole_env = 
-      let (thms, env) = env in (List.map (fun (name, th) -> (name, up_theorem name th)) thms, add_variable env name)
+      let (thms, env) = env in (List.map (fun (name', th) -> (name', up_theorem name th)) thms, add_variable env name)
     let get_assumption_hole (env : 'm vartype hole_env) (name : string) : 'm vartype theorem option = List.assoc_opt name (fst env)
 
     let get_variable_hole (env : 'm vartype hole_env) (name : string) : 'm vartype option = get_variable (snd env) name
@@ -454,6 +455,13 @@ module ProofZipper(T : Theory) = struct
       | None -> Format.pp_print_string fmtr "No more subgoals"
       | Some(env, f) ->
         let env = env_of_hole_env env in
+        Format.pp_open_vbox fmtr (-100);
+        env |> env_variables_to_list |> List.iter (fun (name, _) ->
+          Format.pp_print_cut fmtr ();
+          Format.pp_open_hbox fmtr ();
+          Format.pp_print_string fmtr name;
+          Format.pp_close_box fmtr ());
+        Format.pp_print_cut fmtr ();
         Format.pp_open_vbox fmtr (-100);
         env |> env_formulas_to_list |> List.iter (fun (name, f) ->
           Format.pp_print_cut fmtr ();

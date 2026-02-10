@@ -105,21 +105,47 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
     | Formula_parser.Error ->
         Error (Printf.sprintf "Syntax error (%s)" (current_position lexbuf))
 
+  let parse_untyped_term (input : string) : (Formula_ast.term, string) result =
+    let lexbuf = Lexing.from_string input in
+    try Ok (Formula_parser.term_main Formula_lexer.read lexbuf) with
+    | Formula_lexer.SyntaxError msg ->
+        Error (Printf.sprintf "%s (%s)" msg (current_position lexbuf))
+    | Formula_parser.Error ->
+        Error (Printf.sprintf "Syntax error (%s)" (current_position lexbuf))
+
   let parse_formula (input : string) : (F.cformula, string) result =
     let* ast = parse_untyped input in
     compile_formula empty_env ast
+
+  let parse_term (input : string) : (zero vartype F.term, string) result =
+    let* ast = parse_untyped_term input in
+    compile_term empty_env ast
 
   let parse_formula_exn (input : string) : F.cformula =
     match parse_formula input with
     | Ok formula -> formula
     | Error msg -> invalid_arg msg
+
+  let parse_term_exn (input : string) : zero vartype F.term =
+    match parse_term input with
+    | Ok term -> term
+    | Error msg -> invalid_arg msg
     
-  let parse_formula_env (env : 'm env) (input : string) : ('m F.formula, string) result =
+  let parse_formula_env (env : 'm vartype env) (input : string) : ('m vartype F.formula, string) result =
     let* ast = parse_untyped input in compile_formula env ast
+
+  let parse_term_env (env : 'm vartype env) (input : string) : ('m vartype F.term, string) result =
+    let* ast = parse_untyped_term input in
+    compile_term env ast
     
-  let parse_formula_env_exn (env : 'm env) (input : string) : 'm F.formula =
+  let parse_formula_env_exn (env : 'm vartype env) (input : string) : 'm vartype F.formula =
     match parse_formula_env env input with
     | Ok formula -> formula
+    | Error msg -> invalid_arg msg
+
+  let parse_term_env_exn (env : 'm vartype env) (input : string) : 'm vartype F.term =
+    match parse_term_env env input with
+    | Ok term -> term
     | Error msg -> invalid_arg msg
     
 end

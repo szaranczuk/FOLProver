@@ -12,7 +12,7 @@ module ProverKernel(T : Theory) = struct
     match goal zipper with
     | None -> failwith "intro"
     | Some (env, (Imp(f, g))) -> Z (CtxImpI (ctx, name), new_proof (add_assumption_hole env name f) g)
-    | Some (env, (Forall(x, f))) -> Z (CtxGeneralize (ctx, x), new_proof (add_variable_hole env name) f)
+    | Some (env, (Forall(_, f))) -> Z (CtxGeneralize (ctx, name), new_proof (add_variable_hole env name) f)
     | _ -> failwith "intro"
     
   let rec aux_apply (env : 'm vartype hole_env) (phi : 'm vartype F.formula) (f : 'm vartype F.formula) (f_pf : 'm vartype proof) ((ctx, pf) : 'm vartype proof_zipper) =
@@ -221,6 +221,18 @@ let use_assm assm_name t pf =
     match get_assumption_hole env assm_name with
     | None -> failwith ("use_assm: assumption '" ^ assm_name ^ "' not found")
     | Some th -> use_aux (th_consequence th) (Theorem th) t pf
+
+let use t pf =
+    let (env, phi) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "use_assm: goal not selected"
+    in
+    match phi with
+    | Exists (_, f) -> 
+    let f = F.subst_first_and_down t f in
+        use_aux f (new_proof env f) t pf
+    | _ -> failwith "use_aux: formula is not Exists(...)"
 
 let ex_have_aux (f : 'm F.formula) f_pf case_name pf =
     let (env, phi) =

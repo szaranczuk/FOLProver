@@ -10,11 +10,15 @@ open Formula_ast
 %token EOF
 
 %start <Formula_ast.formula> main
+%start <Formula_ast.term> term_main
 
 %%
 
 main:
   | formula EOF { $1 }
+
+term_main:
+  | term EOF { $1 }
 
 formula:
   | FORALL IDENT DOT formula { Forall ($2, $4) }
