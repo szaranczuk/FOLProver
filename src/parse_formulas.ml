@@ -35,7 +35,7 @@ module Make (L : Language) (F : module type of Formulas(L)) = struct
         match get_variable env name with
         | Some v -> Ok (F.Var v)
         | None -> (
-            match L.funsym name Z with
+            match L.funsym name NZ with
             | Some f -> Ok (F.Fun (f, Nil))
             | None -> Error (unknown_symbol_message "variable or function" name)))
     | Formula_ast.Fun (name, args) ->

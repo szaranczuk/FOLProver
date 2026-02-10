@@ -2,8 +2,7 @@ open Logic
 open Nat
 
 module ProverKernel(T : Theory) = struct
-  module L = T.L
-  module F = T.F
+  open T
   open Logic(T)
   open ProofZipper(T)
   open Theorem(T.L)(T.F)
@@ -97,16 +96,16 @@ let generalize_assm (assm_name : string) (var_name : string) (pf : 'm proof_zipp
         | None -> failwith "specialize: goal not selected"
     in let ctx = get_ctx pf in
     match f with
-    | Forall(name', g) ->
-        let (env, _) = move_variable_to_z_hole_and_up env f name' in
+    | Forall(_, g) ->
+        let (env, _) = move_variable_to_z_hole_and_up env f var_name in
         begin match get_assumption_hole env assm_name with
         | Some th -> 
             if is_in_fv_env (th_assumptions th) var_name then 
-                failwith "generalize_assm: free variable occurs"
+                failwith ("generalize_assm: free variable '" ^ var_name ^ "'occurs")
             else 
                 if g = th_consequence th then
                     (CtxGeneralize (ctx, var_name), Theorem(th)) |> to_goal
-                else failwith ("formulas don't match, expected:\n" ^ (F.string_of_formula (print_env_of_hole_env env) g) ^ "\nrecieved:\n" ^ (F.string_of_formula (print_env_of_hole_env env) (th_consequence th)))
+                else failwith ("formulas don't match\nexpected:\n" ^ (F.string_of_formula_raw g) ^ "\nrecieved:\n" ^ (F.string_of_formula_raw (th_consequence th)))
                     
         | _ -> failwith ("generalize: assumption '" ^ assm_name ^ "' not found")
                 end

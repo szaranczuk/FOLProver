@@ -184,6 +184,41 @@ module Formulas (L : Language) = struct
           | [] -> string_of_relsym r
           | _ -> Printf.sprintf "%s(%s)" (string_of_relsym r) (String.concat ", " args)
 
+    let db_index_of_var : type m. m vartype -> int =
+      let rec go : type a. a s -> int = function
+        | Z -> 0
+        | S x -> 1 + go x
+      in
+      function
+      | VType x -> go x
+
+    let rec string_of_term_raw : type m. m vartype term -> string = function
+      | Var x -> Printf.sprintf "Var(%d)" (db_index_of_var x)
+      | Fun (f, args) ->
+          let args =
+            args |> natlist_to_list |> List.map string_of_term_raw |> String.concat "; "
+          in
+          Printf.sprintf "Fun(%s,[%s])" (string_of_funsym f) args
+
+    let rec string_of_formula_raw : type m. m vartype formula -> string = function
+      | Top -> "Top"
+      | Bot -> "Bot"
+      | And (p, q) ->
+          Printf.sprintf "And(%s,%s)" (string_of_formula_raw p) (string_of_formula_raw q)
+      | Or (p, q) ->
+          Printf.sprintf "Or(%s,%s)" (string_of_formula_raw p) (string_of_formula_raw q)
+      | Imp (p, q) ->
+          Printf.sprintf "Imp(%s,%s)" (string_of_formula_raw p) (string_of_formula_raw q)
+      | Forall (x, p) ->
+          Printf.sprintf "Forall(%s,%s)" x (string_of_formula_raw p)
+      | Exists (x, p) ->
+          Printf.sprintf "Exists(%s,%s)" x (string_of_formula_raw p)
+      | Rel (r, args) ->
+          let args =
+            args |> natlist_to_list |> List.map string_of_term_raw |> String.concat "; "
+          in
+          Printf.sprintf "Rel(%s,[%s])" (string_of_relsym r) args
+
     let string_of_cformula (f : cformula) = string_of_formula (fun _ -> failwith "") f
     let pp_print_cformula (fmtr : Format.formatter) (f : cformula) : unit =
       Format.pp_print_string fmtr (string_of_cformula f)

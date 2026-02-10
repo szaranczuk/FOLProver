@@ -21,6 +21,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
     let empty_env : 'm vartype env = ([], [])
     let thm_top   : 'm vartype theorem = (empty_env, Top)
 
+
     (* TODO: Name collisions *)
     let add_assumption (env : 'm vartype env) (name : string) (f : 'm vartype F.formula) : 'm vartype env =
       let (xs, ys) = env in ((name, f)::xs, ys)
@@ -38,7 +39,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
       let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.up_formula f)) xs, (List.map (fun (name, v) -> (name, lift_vartype v)) ys))
 
     let down_env (env : 'm s vartype env) : 'm vartype env = 
-      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.down_formula f)) xs, (List.map (fun (name, v) -> (name, lower_vartype v)) ys))
+      let (xs, ys) = env in (List.map (fun (name, f) -> (name, F.down_formula f)) xs, (List.map (fun (name, v) -> (name, lower_vartype v)) (List.tl ys)))
     
     let get_assumption (env : 'm vartype env) (name : string) : 'm vartype F.formula option = List.assoc_opt name (fst env)
     let get_variable (env : 'm vartype env) (name : string) : 'm vartype option = List.assoc_opt name (snd env)
@@ -69,31 +70,13 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
     let is_in_fv_formula (env : 'm vartype env) (f : 'm vartype F.formula) (name : string) : bool = List.mem name (fv_formula env f)
 
     let move_variable_to_z_and_up : type m. m vartype env -> m vartype F.formula -> string -> m s vartype env * m s vartype F.formula = fun env f name ->
-      let (assumptions, vars) = env in
-      let rec split_prefix_rev acc = function
-        | [] -> None
-        | ((n, _) as x) :: xs ->
-            if String.equal n name then Some (List.rev acc, x, xs)
-            else split_prefix_rev (x :: acc) xs
-      in
-      match split_prefix_rev [] vars with
-      | None -> failwith ("move_variable_to_z: variable '" ^ name ^ "' not found")
-      | Some ([], _, _) -> (up_env env, F.up_formula f)
-      | Some (prefix, _, suffix) ->
-          let new_names =
-            name :: (prefix |> List.map fst) @ (suffix |> List.map fst)
-          in
-          let values = List.map snd vars in
-          let values = 
-          match values with
-          | [] -> []
-          | _::xs -> VType (Nat.Z) :: List.map (lift_vartype) xs
-
-          in let vars' = List.map2 (fun n v -> (n, v)) new_names values
-          in let pi x = F.Var (List.assoc (variable_name env x |> Option.get) vars')
-          in let assumptions' = List.map (fun (name, f) -> (name, F.subst_up pi f)) assumptions
-          in let f' = F.subst_up pi f 
-          in ((assumptions', vars'), f')
+      match get_variable env name with
+      | None -> (up_env env, F.up_formula f)
+      | Some (VType nvar) ->
+        let pi (VType x : m vartype) : m s vartype F.term = if x = nvar then F.Var (VType (Nat.Z)) else F.Var (VType (Nat.S x)) in
+        let (assms, vars) = env in
+        let vars : (string * m s vartype) list = (name, VType (Nat.Z)) :: (List.filter (fun (name', _) -> name <> name') vars |> List.map (fun (name, VType x) -> (name, VType (S x)))) in
+        ((List.map (fun (name, f) -> (name, F.subst_up pi f)) assms, vars), F.subst_up pi f)
 
     let move_variable_to_z : type m. m vartype env -> m vartype F.formula -> string -> m vartype env * m vartype F.formula = fun env f name ->
       let (assumptions, vars) = env in
@@ -136,6 +119,8 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
       let env, f = th_assumptions th, th_consequence th in
       F.string_of_formula (fun x -> variable_name env x |> Option.get) f
 
+    let print_env_of_env (env : 'm vartype env) : 'm vartype F.print_env = fun x -> variable_name env x |> Option.get
+
     let pp_print_theorem (fmtr : Format.formatter) (Th thm : theorem_any) : unit =
       let open Format in
       pp_open_hvbox fmtr 2;
@@ -160,8 +145,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 end
 
 module Logic (T : Theory) = struct
-    module L = T.L
-    module F = T.F
+    open T
     open Theorem(T.L)(T.F)
   
     type 'm local_thms = (string * 'm theorem) list
@@ -323,11 +307,9 @@ module Logic (T : Theory) = struct
 end
 
 module ProofZipper(T : Theory) = struct
-  module PLogic = Logic(T)
-  module L = T.L
-  module F = T.F
-  open PLogic
   open Theorem(T.L)(T.F)
+  open T
+  open Logic(T)
 
   type _ proof_ctx = 
   | Root

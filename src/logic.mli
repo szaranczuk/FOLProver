@@ -31,14 +31,14 @@ module Theorem (L : Language) (F : module type of Formulas(L)) : sig
     val th_consequence : 'm vartype theorem -> 'm vartype F.formula 
     val up_theorem : string -> 'm vartype theorem -> 'm s vartype theorem
     val string_of_th_consequence : 'm vartype theorem -> string
+    val print_env_of_env : 'm vartype env -> 'm vartype F.print_env 
     val pp_print_theorem : Format.formatter -> theorem_any -> unit
 
 end
 
 module Logic (T : Theory) : sig
   
-    module L : module type of T.L
-    module F : module type of T.F
+    open T
     open Theorem(T.L)(T.F)
 
     type 'm local_thms = (string * 'm theorem) list
@@ -93,11 +93,8 @@ end
 
 module ProofZipper(T : Theory) : sig
   
-  module PLogic : module type of Logic(T)
-  module L : module type of T.L
-  module F : module type of T.F
-
-  open PLogic
+  open T
+  open Logic(T)
   open Theorem(T.L)(T.F)
 
   type _ proof_ctx = 

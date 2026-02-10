@@ -63,6 +63,7 @@ module Formulas (_ : Language) : sig
 
     val string_of_term :    'm print_env -> 'm term -> string
     val string_of_formula : 'm vartype print_env -> 'm vartype formula -> string
+    val string_of_formula_raw : 'm vartype formula -> string
     val string_of_cformula : cformula -> string
     val pp_print_formula  :  Format.formatter -> 'm vartype print_env -> 'm vartype formula -> unit
     val pp_print_cformula  :  Format.formatter -> cformula -> unit
