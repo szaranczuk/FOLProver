@@ -107,7 +107,153 @@ let generalize_assm (assm_name : string) (var_name : string) (pf : 'm proof_zipp
                     (CtxGeneralize (ctx, var_name), Theorem(th)) |> to_goal
                 else failwith ("formulas don't match\nexpected:\n" ^ (F.string_of_formula_raw g) ^ "\nrecieved:\n" ^ (F.string_of_formula_raw (th_consequence th)))
                     
-        | _ -> failwith ("generalize: assumption '" ^ assm_name ^ "' not found")
+        | None -> failwith ("generalize: assumption '" ^ assm_name ^ "' not found")
                 end
-    | _ -> failwith "generalize: goal dont match"
+    | _ -> failwith "generalize: goal don't match"
+        
+let split_conj (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, f) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "split_conj: goal not selected"
+    in let ctx = get_ctx pf in
+    match f with
+    | And(a, b) ->
+        Z (CtxConjILeft (ctx, Hole(env, b)), Hole(env, a))
+    | _ -> failwith "split_conj: goal don't match"
+
+let conj_left_assm (assm_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, f) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "split_conj: goal not selected"
+    in let ctx = get_ctx pf in
+    match get_assumption_hole env assm_name with
+    | None -> failwith ("generalize: assumption '" ^ assm_name ^ "' not found")
+    | Some th ->
+        begin match th_consequence th with
+        | And(a, _) when a = f ->
+            Z (CtxConjELeft ctx, Theorem th)
+        | And (a, _) -> failwith ("conj_left_assm: goal don't match\nexpected:\n" ^ F.string_of_formula_raw f ^ "\nrecieved:\n" ^ F.string_of_formula_raw a)
+        | _ -> failwith "conj_left_assm: goal don't match"
+        end
+let conj_right_assm (assm_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, f) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "split_conj: goal not selected"
+    in let ctx = get_ctx pf in
+    match get_assumption_hole env assm_name with
+    | None -> failwith ("conj_right_assm: assumption '" ^ assm_name ^ "' not found")
+    | Some th ->
+        begin match th_consequence th with
+        | And(_, a) when a = f ->
+            Z (CtxConjERight ctx, Theorem th)
+        | And (_, a) -> failwith ("conj_left_assm: goal don't match\nexpected:\n" ^ F.string_of_formula_raw f ^ "\nrecieved:\n" ^ F.string_of_formula_raw a)
+        | _ -> failwith "conj_left_assm: goal don't match"
+        end
+let inleft (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, f) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "inleft: goal not selected"
+    in let ctx = get_ctx pf in
+    match f with
+    | Or(a, b) ->
+        Z (CtxDisjILeft (ctx, b), Hole(env, a))
+    | _ -> failwith "inleft: goal don't match"
+
+let inright (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, f) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "inright: goal not selected"
+    in let ctx = get_ctx pf in
+    match f with
+    | Or(a, b) ->
+        Z (CtxDisjIRight (ctx, a), Hole(env, b))
+    | _ -> failwith "inright: goal don't match"
+
+let disj_cases_aux (f : 'm F.formula) (f_pf : 'm proof) (case_left_name : string) (case_right_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+    let (env, phi) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "disj_cases_aux: goal not selected"
+    in let ctx = get_ctx pf in
+    match f with
+    | Or(a, b) -> 
+        let env_left = add_assumption_hole env case_left_name a in
+        let env_right = add_assumption_hole env case_right_name b in
+        (CtxDisjEFirst (ctx, Hole (env_left, phi), Hole (env_right, phi)), f_pf) |> to_goal
+    | _ -> failwith ("disj_cases_aux: formula is not disjunction")
+        
+let disj_cases_assm assm_name case_left_name case_right_name pf =
+    let (env, _) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "disj_cases_aux: goal not selected"
+    in
+    match get_assumption_hole env assm_name with
+    | None -> failwith ("disj_cases_assm: assumption '" ^ assm_name ^ "' not found")
+    | Some th -> disj_cases_aux (th_consequence th) (Theorem th) case_left_name case_right_name pf
+        
+let use_aux f f_pf t pf =
+    let (_, phi) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "use_aux: goal not selected"
+    in
+    let ctx = get_ctx pf in
+    match phi with
+    | Exists (name, phi) ->
+        if F.subst_first_and_down t phi = f then
+            (CtxExI (ctx, name, phi, t), f_pf) |> to_goal
+        else
+            failwith "use_aux: formulas don't match"
+    | _ -> failwith "use_aux: formula is not Exists(...)"
+
+let use_assm assm_name t pf =
+    let (env, _) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "use_assm: goal not selected"
+    in
+    match get_assumption_hole env assm_name with
+    | None -> failwith ("use_assm: assumption '" ^ assm_name ^ "' not found")
+    | Some th -> use_aux (th_consequence th) (Theorem th) t pf
+
+let ex_have_aux (f : 'm F.formula) f_pf case_name pf =
+    let (env, phi) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "ex_have_aux: goal not selected"
+    in
+    let ctx = get_ctx pf in
+    match f with
+    | Exists(name, g) -> 
+        let env' = add_variable_hole env name in
+        let env' = add_assumption_hole env' case_name g in
+        let phi' = F.up_formula phi in
+        (CtxExELeft (ctx, Hole (env', phi')), f_pf) |> to_goal
+    | _ -> failwith "ex_have_aux: formula is not Exists(...)"
+        
+let ex_have_assm assm_name case_name pf =
+    let (env, _) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "ex_have_assm: goal not selected"
+    in
+    match get_assumption_hole env assm_name with
+    | None -> failwith ("ex_have_assm: assumption '" ^ assm_name ^ "' not found")
+    | Some th -> ex_have_aux (th_consequence th) (Theorem th) case_name pf
+        
+let intro_true pf = 
+    let (_, phi) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "intro_true: goal not selected"
+    in let ctx = get_ctx pf in
+    match phi with
+    | Top -> (ctx, TopI) |> to_goal
+    | _ -> failwith "intro_true: goal don't match"
 end
