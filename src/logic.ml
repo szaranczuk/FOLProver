@@ -461,7 +461,11 @@ module ProofZipper(T : Theory) = struct
   let to_goal (zipper : ('a, 'm vartype) proof_zipper) : 'a proof_zipper_any =
     match first_hole zipper with
     | Some ret -> ret
-    | None -> Z zipper
+    | None -> 
+      begin match next_hole zipper with
+      | Some ret -> ret
+      | None -> Z zipper
+      end
     
   let goal (zipper : ('a, 'm vartype) proof_zipper) : ('m vartype hole_env * 'm vartype F.formula) option =
     match get_pf zipper with

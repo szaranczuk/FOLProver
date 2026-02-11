@@ -6,6 +6,7 @@ module ProverAPI(T : Theory) : sig
   type formula = string
   module Kernel : module type of ProverKernel(T)
   module PZ : module type of ProofZipper(T)
+  open Theorem(T.L)(T.F)
 
   type interactive_proof = IP : 'a Nat.vartype proof_zipper_any -> interactive_proof
 
@@ -16,8 +17,9 @@ module ProverAPI(T : Theory) : sig
   val exact_assm : string -> interactive_proof -> interactive_proof
   val apply_assm : string -> interactive_proof -> interactive_proof
   
-  val specialize : string -> string -> interactive_proof -> interactive_proof
-  val generalize : string -> string -> interactive_proof -> interactive_proof
+  val specialize_assm : string -> string -> interactive_proof -> interactive_proof
+  val specialize_at_assm : string -> string -> string -> interactive_proof -> interactive_proof
+  val generalize_assm : string -> string -> interactive_proof -> interactive_proof
 
   val split : interactive_proof -> interactive_proof
   val left : string -> interactive_proof -> interactive_proof
@@ -35,5 +37,6 @@ module ProverAPI(T : Theory) : sig
   val intro : string -> interactive_proof -> interactive_proof
   val have_axiom : T.axiom -> string -> interactive_proof -> interactive_proof
 
+  val qed : interactive_proof -> theorem_any
   val pp_print_interactive_proof : Format.formatter -> interactive_proof -> unit
 end

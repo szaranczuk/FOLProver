@@ -6,7 +6,6 @@ open Peano;;
 open Logic;;
 open Prover;;
 open Theorem(Peano.L)(Peano.F)
-open ProofZipper(Peano)
 open ProverAPI
 
 #install_printer Peano.F.pp_print_formula;;

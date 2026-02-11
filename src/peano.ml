@@ -23,6 +23,7 @@ module Peano = struct
       | EqRefl of string (* x = x *)
       | EqSymm of string * string (* x = y → y = x *)
       | EqTrans of string * string * string (* x = y ∧ y = z → x = z *)
+      | OneIsSuccZero
   
     let axiom env ax =
       match ax with
@@ -44,6 +45,7 @@ module Peano = struct
       | EqRefl x -> parse_formula_env_exn env (Printf.sprintf "=(%s, %s)" x x)
       | EqSymm (x, y) -> parse_formula_env_exn env (Printf.sprintf "=(%s, %s) -> =(%s, %s)" x y y x)
       | EqTrans (x, y, z) -> parse_formula_env_exn env (Printf.sprintf "=(%s, %s) ∧ =(%s, %s) -> =(%s, %s)" x y y z x z)
+      | OneIsSuccZero -> parse_formula_env_exn env ("=(1, S(0))")
     
     let zero_not_succ x = ZeroNotSucc x
     let eq_if_succ_eq x y = EqIfSuccEq (x, y)
@@ -55,6 +57,7 @@ module Peano = struct
     let eq_refl x = EqRefl x
     let eq_symm x y = EqSymm (x, y)
     let eq_trans x y z = EqTrans (x, y, z)
+    let one_is_succ_zero = OneIsSuccZero
 end
 
 
@@ -68,7 +71,17 @@ let col = "=(y, x)"
 
 let pf = proof ["x"; "y"] [("h1", as1)] col
 
-let pf2 = proof [] [("h1", "∀x. =(x, 0)")] "⊥"
+let pf2 = proof [] [("h1", "∀x. =(0, x)")] "⊥"
+  |> specialize_at_assm "h1" "h2" "1"
+  |> have_axiom (Peano.one_is_succ_zero) "h3"
+  |> have_axiom (Peano.eq_trans "0" "1" "S(0)") "h4"
+  |> apply "=(0, S(0)) -> ⊥"
+  |> have_axiom (Peano.zero_not_succ "0") "zero_not_succ"
+  |> exact_assm "zero_not_succ"
+  |> apply_assm "h4"
+  |> split
+  |> exact_assm "h2"
+  |> exact_assm "h3"
 let pf3 = proof [] [] "∀x. ∃y. =(x, y)"
   |> intro "x"
   |> use "x"
@@ -83,12 +96,13 @@ let pf4 = proof ["x"] [
   "≤(0, x)"
   |> cases "h3" "zero" "one"
   |> apply "((=(x, 0) ∧ ≤(0, 0)) → ≤(0, x))"
-  |> specialize "h4" "0"
+  |> specialize_assm "h4" "0"
   |> split
   |> exact_assm "zero"
   |> exact_assm "h1"
   |> apply "((=(x, 1) ∧ ≤(0, 1)) → ≤(0, x))"
-  |> specialize "h4" "1"
+  |> specialize_assm "h4" "1"
   |> split
   |> exact_assm "one"
   |> exact_assm "h2"
+  

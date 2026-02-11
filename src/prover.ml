@@ -90,7 +90,7 @@ let specialize_assm (name : string) (t : 'm F.term) pf =
     | Some (f, thm) -> specialize_aux f (Theorem(thm)) t pf
     | None -> failwith "specialize_assm"
 
-(*let specialize_at_assm (assm_name : string) (new_th_name : string) (t : 'm F.term) pf =
+let specialize_at_assm (assm_name : string) (new_th_name : string) (t : 'm F.term) pf =
     let (env, phi) = 
         match goal pf with
         | Some g -> g
@@ -100,14 +100,12 @@ let specialize_assm (name : string) (t : 'm F.term) pf =
     | Some thm -> 
         begin match th_consequence thm with
         | Forall(_, f) -> 
-                let (Z pf') = new_proof (("h1", thm), variable_env_of_hole_env env) (F.subst_first_and_down t f)
-                in let pf' = specialize_assm "h1" t pf' in
-                begin match qed pf' with
-                | Th th -> (Z (ctx, Hole(add_theorem_hole env new_th_name th, phi)) : proof_zipper_any)
-                end
+                let pf' = (Root, new_proof ([("h1", thm)], variable_env_of_hole_env env) (F.subst_first_and_down t f))
+                in let pf' = specialize_assm "h1" t pf'
+                in Z (ctx, Hole(add_theorem_hole env new_th_name (qed pf'), phi))
         | _ -> failwith ""
         end
-    | None -> failwith ""*)
+    | None -> failwith ""
 
 let generalize_assm (assm_name : string) (var_name : string) pf =
     let (env, f) = 

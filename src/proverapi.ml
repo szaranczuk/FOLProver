@@ -26,11 +26,14 @@ module ProverAPI(T : Theory) = struct
   let exact_assm assm_name (IP pf) = IP (Kernel.apply_assm assm_name pf)
   let apply_assm assm_name pf = exact_assm assm_name pf
   
-  let specialize assm_name t (IP (PZ.Z pf)) = let (env, _) = PZ.goal pf |> Option.get in
+  let specialize_assm assm_name t (IP (PZ.Z pf)) = let (env, _) = PZ.goal pf |> Option.get in
     let t = Parser.parse_term_env_exn (variable_env_of_hole_env env) t in
     IP (Kernel.specialize_assm assm_name t pf)
+  let specialize_at_assm assm_name new_th_name t (IP (PZ.Z pf)) = let (env, _) = PZ.goal pf |> Option.get in
+    let t = Parser.parse_term_env_exn (variable_env_of_hole_env env) t in
+    IP (Kernel.specialize_at_assm assm_name new_th_name t pf)
 
-  let generalize assm_name var_name (IP (PZ.Z pf)) = IP (Kernel.generalize_assm assm_name var_name pf)
+  let generalize_assm assm_name var_name (IP (PZ.Z pf)) = IP (Kernel.generalize_assm assm_name var_name pf)
 
   let split (IP (PZ.Z pf)) = IP (Kernel.split_conj pf)
   let left assm_name (IP (PZ.Z pf)) = IP (Kernel.conj_left_assm assm_name pf)
@@ -56,6 +59,7 @@ module ProverAPI(T : Theory) = struct
   
   let have_axiom ax name (IP (PZ.Z pf)) = (IP (Kernel.intro_axiom ax name pf))
 
+  let qed (IP pf) = Th (PZ.qed pf)
   let pp_print_interactive_proof fmtr (IP pf) = PZ.pp_print_proof_zipper fmtr pf
     
   
