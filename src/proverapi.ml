@@ -54,5 +54,7 @@ module ProverAPI(T : Theory) = struct
   
   let intro name pf = Kernel.intro name pf
   
+  (*let have_axiom ax name pf = Kernel.intro_axiom ax name pf*)
+    
   
 end

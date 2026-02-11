@@ -118,6 +118,13 @@ module Formulas (L : Language) = struct
         | VType Z -> t
         | VType (S v) -> Var (VType v)
       in subst_down pi f
+
+    let subst_first : type m. m vartype term -> m vartype formula -> m vartype formula = fun t f ->
+      let pi : m vartype -> m vartype term = fun x ->
+        match x with
+        | VType Z -> t
+        | v -> Var v
+      in subst pi f
     
     let rec subst_up : type m. (m vartype -> m s vartype term) -> m vartype formula -> m s vartype formula = fun pi ->
         function

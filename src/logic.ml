@@ -2,12 +2,6 @@
 open Nat
 open Formulas
 
-module type Theory = sig
-    module L : Language
-    module F : module type of Formulas(L)
-    type axiom
-    val axiom : axiom -> F.cformula
-end
 
 module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
@@ -144,6 +138,14 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
 end
 
+module type Theory = sig
+    module L : Language
+    module F : module type of Formulas(L)
+    open Theorem(L)(F)
+    type axiom
+    val axiom : 'm vartype env -> axiom -> 'm vartype F.formula
+end
+
 module Logic (T : Theory) = struct
     open T
     open Theorem(T.L)(T.F)
@@ -159,6 +161,8 @@ module Logic (T : Theory) = struct
     let env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = (List.map (fun (name, th) -> (name, th_consequence th)) (fst env), snd env |> env_variables_to_list)
     let add_assumption_hole (env : 'm vartype hole_env) (name : string) (f : 'm vartype F.formula) : 'm vartype hole_env = 
       let(thms, env) = env in ((name, theorem_refl env f name) :: thms, env)
+    let add_theorem_hole (env : 'm vartype hole_env) (name : string) (th : 'm vartype theorem) : 'm vartype hole_env = 
+      let(thms, env) = env in ((name, th) :: thms, env)
     let add_variable_hole (env : 'm vartype hole_env) (name : string) : 'm s vartype hole_env = 
       let (thms, env) = env in (List.map (fun (name', th) -> (name', up_theorem name th)) thms, add_variable env name)
     let get_assumption_hole (env : 'm vartype hole_env) (name : string) : 'm vartype theorem option = List.assoc_opt name (fst env)
@@ -298,7 +302,7 @@ module Logic (T : Theory) = struct
         | _ -> failwith "ExE: Formula not in Exists(...) form"
         end
         
-      let axiom_to_theorem (ax : T.axiom) : zero vartype theorem = (empty_env, T.axiom ax)
+      let axiom_to_theorem env ax : 'm theorem = (empty_env, T.axiom env ax)
   
     let debug_create_theorem (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) (f : 'm F.formula) : 'm theorem = ((env1, env2), f)
     let debug_create_env (env1 : (string * 'm F.formula) list) (env2 : (string * 'm) list) = (env1, env2)

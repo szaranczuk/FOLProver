@@ -16,7 +16,7 @@ module TestTheory : Theory = struct
   module L = L
   module F = F
   type axiom = unit
-  let axiom _ = F.Top
+  let axiom _ _ = F.Top
 end
 
 module PTT = Parse_formulas.Make (TestTheory.L) (TestTheory.F)

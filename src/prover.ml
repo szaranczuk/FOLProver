@@ -268,4 +268,12 @@ let intro_true pf =
     match phi with
     | Top -> (ctx, TopI) |> to_goal
     | _ -> failwith "intro_true: goal don't match"
+        
+let intro_axiom ax name pf : proof_zipper_any =
+    let (env, phi) =
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "intro_axiom: goal not selected"
+    in let ctx = get_ctx pf
+    in Z (ctx, Hole (add_theorem_hole env name (axiom_to_theorem (variable_env_of_hole_env env) ax), phi))
 end

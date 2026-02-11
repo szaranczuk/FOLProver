@@ -1,13 +1,6 @@
 open Nat
 open Formulas
 
-module type Theory = sig
-    module L : Language
-    module F : module type of Formulas(L)
-    type axiom
-    val axiom : axiom -> F.cformula
-end
-
 module Theorem (L : Language) (F : module type of Formulas(L)) : sig
 
     type 'm env 
@@ -23,6 +16,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) : sig
     val get_variable   : 'm vartype env -> string -> 'm vartype option
     val env_formulas_to_list : 'm vartype env -> (string * 'm vartype F.formula) list
     val env_variables_to_list : 'm vartype env -> (string * 'm vartype) list
+    val up_env : 'm vartype env -> 'm s vartype env
     val is_in_fv_env : 'm vartype env -> string -> bool 
     val is_in_fv_formula : 'm vartype env -> 'm vartype F.formula -> string -> bool
     val move_variable_to_z_and_up : 'm vartype env -> 'm vartype F.formula -> string -> 'm s vartype env * 'm s vartype F.formula
@@ -34,6 +28,14 @@ module Theorem (L : Language) (F : module type of Formulas(L)) : sig
     val print_env_of_env : 'm vartype env -> 'm vartype F.print_env 
     val pp_print_theorem : Format.formatter -> theorem_any -> unit
 
+end
+
+module type Theory = sig
+    module L : Language
+    module F : module type of Formulas(L)
+    open Theorem(L)(F)
+    type axiom
+    val axiom : 'm vartype env -> axiom -> 'm vartype F.formula
 end
 
 module Logic (T : Theory) : sig
@@ -49,6 +51,7 @@ module Logic (T : Theory) : sig
 
     val env_of_hole_env     : 'm vartype hole_env -> 'm vartype env 
     val add_assumption_hole : 'm vartype hole_env -> string -> 'm vartype F.formula -> 'm vartype hole_env
+    val add_theorem_hole    : 'm vartype hole_env -> string -> 'm vartype theorem -> 'm vartype hole_env
     val add_variable_hole   : 'm vartype hole_env -> string -> 'm s vartype hole_env
     val get_assumption_hole : 'm vartype hole_env -> string -> 'm vartype theorem option 
     val get_variable_hole   : 'm vartype hole_env -> string  -> 'm vartype option
@@ -81,7 +84,7 @@ module Logic (T : Theory) : sig
     val by_assumption : 'm vartype env -> string -> ('m vartype F.formula * 'm vartype theorem) option
 
     val proof_to_theorem : 'm vartype proof -> 'm vartype theorem
-    val axiom_to_theorem : T.axiom  -> zero vartype theorem
+    val axiom_to_theorem : 'm vartype env -> T.axiom  -> 'm vartype theorem
 
     val new_proof : 'm vartype hole_env -> 'm vartype F.formula -> 'm vartype proof
 

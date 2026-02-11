@@ -54,6 +54,7 @@ module Formulas (_ : Language) : sig
     val up_term : 'm vartype term -> 'm s vartype term
     val subst_down : ('m s vartype -> 'm vartype term) -> 'm s vartype formula -> 'm vartype formula 
     val subst_first_and_down : 'm vartype term -> 'm s vartype formula -> 'm vartype formula
+    val subst_first  : 'm vartype term -> 'm vartype formula -> 'm vartype formula
 
     val subst_up : ('m vartype -> 'm s vartype term) -> 'm vartype formula -> 'm s vartype formula
     val up_formula : 'm vartype formula -> 'm s vartype formula

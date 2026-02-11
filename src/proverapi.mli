@@ -33,4 +33,5 @@ module ProverAPI(T : Theory) : sig
   val trivial : interactive_proof -> interactive_proof
 
   val intro : string -> interactive_proof -> interactive_proof
+  (*val have_axiom : 'm Nat.vartype T.axiom -> string -> interactive_proof -> interactive_proof*)
 end

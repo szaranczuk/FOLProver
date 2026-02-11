@@ -2,16 +2,60 @@ open Formulas
 open Logic
 
 module PeanoScheme : LanguageScheme = struct
-  let funsym = [("+", 2); ("⋅", 2); ("0", 0); ("1", 0)]
+  let funsym = [("+", 2); ("⋅", 2); ("0", 0); ("1", 0); ("S", 1)]
   let relsym = [("≤", 2); ("=", 2)]
 end
 
 module Peano : Theory = struct
+    [@@@warning "-32-37"]
     module L = MakeLanguage(PeanoScheme)
     module F  = Formulas(L)
-    type axiom = unit
-    let axiom : axiom -> F.cformula = fun _ -> Top
+    open Theorem(L)(F)
+    open Parse_formulas.Make(L)(F)
+    type axiom = 
+      | ZeroNotSucc of string         (* 0 ≠ S x*)
+      | EqIfSuccEq of string * string    (*S x = S y → x = y*)
+      | Induction of string (*( φ(0) ∧ ∀x. ( φ(x) → φ(S x) )) → ∀x. φ(x)*)
+      | ZeroAdd of string (* 0 + x = 0 *)
+      | SuccAdd of string * string  (* (S x) + y = S (x + y) *)
+      | ZeroMul of string (* 0 ⋅ x = 0*)
+      | SuccMul of string * string (* (S x) ⋅ y = x ⋅ y + y*)
+      | EqRefl of string (* x = x *)
+      | EqSymm of string * string (* x = y → y = x *)
+      | EqTrans of string * string * string (* x = y ∧ y = z → x = z *)
+  
+    let axiom env ax =
+      match ax with
+      | ZeroNotSucc x -> parse_formula_env_exn env (Printf.sprintf "=(0, S(%s)) -> ⊥" x)
+      | EqIfSuccEq (x, y) -> parse_formula_env_exn env (Printf.sprintf "=(S(%s), S(%s)) -> =(%s, %s)" x y x y)
+      | Induction phi -> 
+        begin match parse_formula_env_exn env phi with
+        | Forall(x, phi) -> 
+          let phi0 = F.subst_first_and_down (parse_term_env_exn env "0") phi in
+          let phisx = F.subst_first (parse_term_env_exn (up_env env) (Printf.sprintf "S(%s)" x)) phi in
+          let step = F.Forall(x, Imp(phi, phisx))
+          in Imp(And(phi0, step), Forall(x, phi))
+        | _ -> failwith "induction: formula is not universal"
+        end
+      | ZeroAdd x -> parse_formula_env_exn env (Printf.sprintf "=(+(0, %s), %s)" x x)
+      | SuccAdd (x, y) -> parse_formula_env_exn env (Printf.sprintf "=(+(S(%s), %s), S(+(%s, %s)))" x y x y)
+      | ZeroMul x -> parse_formula_env_exn env (Printf.sprintf "=(⋅(0, %s), 0)" x)
+      | SuccMul (x, y) -> parse_formula_env_exn env (Printf.sprintf "=(⋅(S(%s), %s), +(⋅(%s, %s), %s))" x y x y y)
+      | EqRefl x -> parse_formula_env_exn env (Printf.sprintf "=(%s, %s)" x x)
+      | EqSymm (x, y) -> parse_formula_env_exn env (Printf.sprintf "=(%s, %s) -> =(%s, %s)" x y y x)
+      | EqTrans (x, y, z) -> parse_formula_env_exn env (Printf.sprintf "=(%s, %s) ∧ =(%s, %s) -> =(%s, %s)" x y y z x z)
+    
+    let zero_not_succ x = ZeroNotSucc x
+    let eq_if_succ_eq x y = EqIfSuccEq (x, y)
+    let induction phi = Induction phi
+    let zero_add x = ZeroAdd x
+    let succ_add x y = SuccAdd (x, y)
+    let zero_mul x = ZeroMul x
+    let succ_mul x y = SuccMul(x, y)
 end
+
+
+
 
 module ProverAPI = Proverapi.ProverAPI(Peano)
 open ProverAPI
@@ -23,9 +67,9 @@ let pf = proof ["x"; "y"] [("h1", as1)] col
 
 let pf2 = proof [] [("h1", "∀x. =(x, 0)")] "=(1, 0)"
 let pf3 = proof [] ["h1", "∀z. =(z,z)"] "∀x. ∃y. =(x, y)"
-  |> intro "y"
-  |> use "y"
-  |> specialize "h1" "y"
+  |> intro "x"
+  |> use "x"
+  |> specialize "h1" "x"
 
 let pf4 = proof ["x"] [
   "h1", "≤(0,0)"; 
