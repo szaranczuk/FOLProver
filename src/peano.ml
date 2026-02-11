@@ -6,7 +6,7 @@ module PeanoScheme : LanguageScheme = struct
   let relsym = [("≤", 2); ("=", 2)]
 end
 
-module Peano : Theory = struct
+module Peano = struct
     [@@@warning "-32-37"]
     module L = MakeLanguage(PeanoScheme)
     module F  = Formulas(L)
@@ -52,6 +52,9 @@ module Peano : Theory = struct
     let succ_add x y = SuccAdd (x, y)
     let zero_mul x = ZeroMul x
     let succ_mul x y = SuccMul(x, y)
+    let eq_refl x = EqRefl x
+    let eq_symm x y = EqSymm (x, y)
+    let eq_trans x y z = EqTrans (x, y, z)
 end
 
 
@@ -66,10 +69,11 @@ let col = "=(y, x)"
 let pf = proof ["x"; "y"] [("h1", as1)] col
 
 let pf2 = proof [] [("h1", "∀x. =(x, 0)")] "=(1, 0)"
-let pf3 = proof [] ["h1", "∀z. =(z,z)"] "∀x. ∃y. =(x, y)"
+let pf3 = proof [] [] "∀x. ∃y. =(x, y)"
   |> intro "x"
   |> use "x"
-  |> specialize "h1" "x"
+  |> have_axiom (Peano.eq_refl "x") "h1"
+  |> exact_assm "h1"
 
 let pf4 = proof ["x"] [
   "h1", "≤(0,0)"; 
