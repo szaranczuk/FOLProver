@@ -68,7 +68,7 @@ let parser_test_soundness_3 () =
   let open PAPI.PZ in
   let input = proof ["x"; "y"] [("h1", "=(y, y)")] "∀x. =(y, y)" in
   let expected_output = "Rel(=,[Var(0); Var(0)])" in
-  let (Z zip) = input in let (env, _) = goal zip |> Option.get in let th = get_assumption_hole env "h1" |> Option.get in
+  let IP (Z zip) = input in let (env, _) = goal zip |> Option.get in let th = get_assumption_hole env "h1" |> Option.get in
   let out = TestTheory.F.string_of_formula_raw (th_consequence th) in
   if out = expected_output then () else Alcotest.failf "Expected %s, recieved %s" expected_output out
 
@@ -105,7 +105,7 @@ let generalize_test_1 () =
   let open Theorem(TestTheory.L)(TestTheory.F) in
   let input = proof ["x"; "y"] [("h1", "=(y, y)")] "∀x. =(y, y)" in
   let expected_output = "∀x. =(y, y)" in
-  let (Th th) = let (Z zip) = input in PAPI.Kernel.generalize_assm "h1" "x" zip |> PAPI.PZ.qed in
+  let Th th = let IP (Z zip) = input in Th (PAPI.Kernel.generalize_assm "h1" "x" zip |> PAPI.PZ.qed) in
   let out = string_of_th_consequence th in
   if out = expected_output then () else Alcotest.failf "Expected %s, recieved %s" expected_output out
 

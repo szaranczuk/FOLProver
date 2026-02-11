@@ -7,7 +7,7 @@ module ProverKernel(T : Theory) = struct
   open ProofZipper(T)
   open Theorem(T.L)(T.F)
   
-  let intro (name : string) (zipper : proof_zipper_any) : proof_zipper_any = let Z zipper = zipper in 
+  let intro name zipper = let Z zipper = zipper in 
     let ctx = get_ctx zipper in
     match goal zipper with
     | None -> failwith "intro"
@@ -15,7 +15,7 @@ module ProverKernel(T : Theory) = struct
     | Some (env, (Forall(_, f))) -> Z (CtxGeneralize (ctx, name), new_proof (add_variable_hole env name) f)
     | _ -> failwith "intro"
     
-  let rec aux_apply (env : 'm vartype hole_env) (phi : 'm vartype F.formula) (f : 'm vartype F.formula) (f_pf : 'm vartype proof) ((ctx, pf) : 'm vartype proof_zipper) =
+  let rec aux_apply (env : 'm vartype hole_env) (phi : 'm vartype F.formula) (f : 'm vartype F.formula) (f_pf : 'm vartype proof) ((ctx, pf) : ('a, 'm vartype) proof_zipper) =
     match f with
     | f when f = phi -> (ctx, f_pf)
     | Bot -> (ctx, BotE (f_pf, phi))
@@ -42,7 +42,7 @@ let apply f pf =
         | None -> failwith "apply"
     in aux_apply env phi f (new_proof env f) pf |> to_goal
 
-let apply_assm (name : string) ((Z pf) : proof_zipper_any) : proof_zipper_any =
+let apply_assm (name : string) (Z pf) =
     let (env, phi) = 
         match goal pf with
         | Some g -> g
@@ -51,7 +51,7 @@ let apply_assm (name : string) ((Z pf) : proof_zipper_any) : proof_zipper_any =
     | Some (f, th) -> aux_apply env phi f (Theorem th) pf |> to_goal
     | None -> failwith "apply_assm invalid name"
 
-let apply_thm (thm : 'm theorem) (pf : 'm proof_zipper) : proof_zipper_any =
+let apply_thm (thm : 'm theorem) pf =
     let (env, phi) = 
         match goal pf with
         | Some g -> g
@@ -59,7 +59,7 @@ let apply_thm (thm : 'm theorem) (pf : 'm proof_zipper) : proof_zipper_any =
     in if is_subset (th_assumptions thm) (env_of_hole_env env) then 
         aux_apply env phi (th_consequence thm) (Theorem(thm)) pf |> to_goal else failwith "apply_thm"
         
-let specialize_aux (f : 'm F.formula) (f_pf : 'm proof) (t : 'm F.term) (pf : 'm proof_zipper) : proof_zipper_any =
+let specialize_aux (f : 'm F.formula) (f_pf : 'm proof) (t : 'm F.term) pf =
     let (_, phi) = 
         match goal pf with
         | Some g -> g
@@ -73,14 +73,15 @@ let specialize_aux (f : 'm F.formula) (f_pf : 'm proof) (t : 'm F.term) (pf : 'm
         end
     | _ -> failwith "specialize"
 
-let specialize (f : 'm F.formula) (t : 'm F.term) (pf : 'm proof_zipper) = 
+let specialize (f : 'm F.formula) (t : 'm F.term) pf =
     let (env, _) = 
         match goal pf with
         | Some g -> g
         | None -> failwith "specialize"
     in specialize_aux f (new_proof env f) t pf
+        
 
-let specialize_assm (name : string) (t : 'm F.term) (pf : 'm proof_zipper) = 
+let specialize_assm (name : string) (t : 'm F.term) pf =
     let (env, _) = 
         match goal pf with
         | Some g -> g
@@ -89,7 +90,26 @@ let specialize_assm (name : string) (t : 'm F.term) (pf : 'm proof_zipper) =
     | Some (f, thm) -> specialize_aux f (Theorem(thm)) t pf
     | None -> failwith "specialize_assm"
 
-let generalize_assm (assm_name : string) (var_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+(*let specialize_at_assm (assm_name : string) (new_th_name : string) (t : 'm F.term) pf =
+    let (env, phi) = 
+        match goal pf with
+        | Some g -> g
+        | None -> failwith "specialize_at_assm"
+    in let ctx = get_ctx pf in
+    match get_assumption_hole env assm_name with
+    | Some thm -> 
+        begin match th_consequence thm with
+        | Forall(_, f) -> 
+                let (Z pf') = new_proof (("h1", thm), variable_env_of_hole_env env) (F.subst_first_and_down t f)
+                in let pf' = specialize_assm "h1" t pf' in
+                begin match qed pf' with
+                | Th th -> (Z (ctx, Hole(add_theorem_hole env new_th_name th, phi)) : proof_zipper_any)
+                end
+        | _ -> failwith ""
+        end
+    | None -> failwith ""*)
+
+let generalize_assm (assm_name : string) (var_name : string) pf =
     let (env, f) = 
         match goal pf with
         | Some g -> g
@@ -111,7 +131,7 @@ let generalize_assm (assm_name : string) (var_name : string) (pf : 'm proof_zipp
                 end
     | _ -> failwith "generalize: goal don't match"
         
-let split_conj (pf : 'm proof_zipper) : proof_zipper_any =
+let split_conj pf =
     let (env, f) =
         match goal pf with
         | Some g -> g
@@ -122,7 +142,7 @@ let split_conj (pf : 'm proof_zipper) : proof_zipper_any =
         Z (CtxConjILeft (ctx, Hole(env, b)), Hole(env, a))
     | _ -> failwith "split_conj: goal don't match"
 
-let conj_left_assm (assm_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+let conj_left_assm (assm_name : string) pf =
     let (env, f) =
         match goal pf with
         | Some g -> g
@@ -137,7 +157,7 @@ let conj_left_assm (assm_name : string) (pf : 'm proof_zipper) : proof_zipper_an
         | And (a, _) -> failwith ("conj_left_assm: goal don't match\nexpected:\n" ^ F.string_of_formula_raw f ^ "\nrecieved:\n" ^ F.string_of_formula_raw a)
         | _ -> failwith "conj_left_assm: goal don't match"
         end
-let conj_right_assm (assm_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+let conj_right_assm (assm_name : string) pf =
     let (env, f) =
         match goal pf with
         | Some g -> g
@@ -152,7 +172,7 @@ let conj_right_assm (assm_name : string) (pf : 'm proof_zipper) : proof_zipper_a
         | And (_, a) -> failwith ("conj_left_assm: goal don't match\nexpected:\n" ^ F.string_of_formula_raw f ^ "\nrecieved:\n" ^ F.string_of_formula_raw a)
         | _ -> failwith "conj_left_assm: goal don't match"
         end
-let inleft (pf : 'm proof_zipper) : proof_zipper_any =
+let inleft pf =
     let (env, f) =
         match goal pf with
         | Some g -> g
@@ -163,7 +183,7 @@ let inleft (pf : 'm proof_zipper) : proof_zipper_any =
         Z (CtxDisjILeft (ctx, b), Hole(env, a))
     | _ -> failwith "inleft: goal don't match"
 
-let inright (pf : 'm proof_zipper) : proof_zipper_any =
+let inright pf =
     let (env, f) =
         match goal pf with
         | Some g -> g
@@ -174,7 +194,7 @@ let inright (pf : 'm proof_zipper) : proof_zipper_any =
         Z (CtxDisjIRight (ctx, a), Hole(env, b))
     | _ -> failwith "inright: goal don't match"
 
-let disj_cases_aux (f : 'm F.formula) (f_pf : 'm proof) (case_left_name : string) (case_right_name : string) (pf : 'm proof_zipper) : proof_zipper_any =
+let disj_cases_aux (f : 'm F.formula) (f_pf : 'm proof) (case_left_name : string) (case_right_name : string) pf =
     let (env, phi) =
         match goal pf with
         | Some g -> g
@@ -269,7 +289,7 @@ let intro_true pf =
     | Top -> (ctx, TopI) |> to_goal
     | _ -> failwith "intro_true: goal don't match"
         
-let intro_axiom ax name pf : proof_zipper_any =
+let intro_axiom ax name pf =
     let (env, phi) =
         match goal pf with
         | Some g -> g

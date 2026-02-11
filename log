@@ -1,0 +1,27 @@
+File "src/prover.ml", line 18, characters 143-166:
+18 |   let rec aux_apply (env : 'm vartype hole_env) (phi : 'm vartype F.formula) (f : 'm vartype F.formula) (f_pf : 'm vartype proof) ((ctx, pf) : 'm vartype proof_zipper) =
+                                                                                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type constructor proof_zipper expects 2 argument(s),
+       but is here applied to 1 argument(s)
+File "src/logic.ml", line 1:
+Error: The implementation src/logic.ml
+       does not match the interface src/logic.mli:  ... ...
+       In module ProofZipper:
+       Values do not match:
+         val qed :
+           'a Nat.vartype proof_zipper_any ->
+           ((string * 'a Nat.vartype T.F.formula) list *
+            (string * 'a Nat.vartype) list) *
+           'a Nat.vartype T.F.formula
+       is not included in
+         val qed : 'a proof_zipper_any -> 'a Theorem(T.L)(T.F).theorem
+       The type
+         'a Nat.vartype proof_zipper_any ->
+         ((string * 'a Nat.vartype T.F.formula) list *
+          (string * 'a Nat.vartype) list) *
+         'a Nat.vartype T.F.formula
+       is not compatible with the type
+         'b proof_zipper_any -> 'b Theorem(T.L)(T.F).theorem
+       Type 'a Nat.vartype is not compatible with type 'b
+       File "src/logic.mli", line 141, characters 2-53: Expected declaration
+       File "src/logic.ml", line 476, characters 6-9: Actual declaration

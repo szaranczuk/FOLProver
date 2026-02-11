@@ -26,6 +26,8 @@ rule read = parse
   | "\\/" | "||" | "∨" { OR }
   | "∀" { FORALL }
   | "∃" { EXISTS }
+  | "⊤" { TOP }
+  | "⊥" { BOT }
   | "(" { LPAREN }
   | ")" { RPAREN }
   | "," { COMMA }

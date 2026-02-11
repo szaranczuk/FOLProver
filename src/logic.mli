@@ -4,7 +4,7 @@ open Formulas
 module Theorem (L : Language) (F : module type of Formulas(L)) : sig
 
     type 'm env 
-    and env_any = Z : 'm vartype env -> env_any
+    type env_any = Env : 'm vartype env -> env_any
 
     type 'm theorem 
     type theorem_any = Th : 'm vartype theorem -> theorem_any
@@ -101,44 +101,44 @@ module ProofZipper(T : Theory) : sig
   open Logic(T)
   open Theorem(T.L)(T.F)
 
-  type _ proof_ctx = 
-  | Root
-  | CtxGeneralize : 'm vartype proof_ctx * string -> ('m s) vartype proof_ctx
-  | CtxSpecialize : 'm vartype proof_ctx * 'm vartype F.term -> 'm vartype proof_ctx
-  | CtxImpI       : 'm vartype proof_ctx * string -> 'm vartype proof_ctx
-  | CtxImpELeft   : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxImpERight  : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxBotE       : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
-  | CtxConjILeft  : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxConjIRight : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxConjELeft  : 'm vartype proof_ctx -> 'm vartype proof_ctx
-  | CtxConjERight : 'm vartype proof_ctx -> 'm vartype proof_ctx
-  | CtxDisjILeft  : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
-  | CtxDisjIRight : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
-  | CtxDisjEFirst : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxDisjESecond : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxDisjEThird : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxExI        : 'm vartype proof_ctx * string * 'm s vartype F.formula * 'm vartype F.term -> 'm vartype proof_ctx
-  | CtxExELeft    : 'm vartype proof_ctx * 'm s vartype proof -> 'm vartype proof_ctx
-  | CtxExERight   : 'm vartype proof_ctx * 'm vartype proof -> ('m s) vartype proof_ctx
+  type (_, _) proof_ctx = 
+  | Root          : ('a, 'a) proof_ctx
+  | CtxGeneralize : ('a vartype, 'm vartype) proof_ctx * string -> ('a vartype, ('m s) vartype) proof_ctx
+  | CtxSpecialize : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.term -> ('a vartype, 'm vartype) proof_ctx
+  | CtxImpI       : ('a vartype, 'm vartype) proof_ctx * string -> ('a vartype, 'm vartype) proof_ctx
+  | CtxImpELeft   : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxImpERight  : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxBotE       : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjILeft  : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjIRight : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjELeft  : ('a vartype, 'm vartype) proof_ctx -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjERight : ('a vartype, 'm vartype) proof_ctx -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjILeft  : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjIRight : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjEFirst : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjESecond : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjEThird : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxExI        : ('a vartype, 'm vartype) proof_ctx * string * 'm s vartype F.formula * 'm vartype F.term -> ('a vartype, 'm vartype) proof_ctx
+  | CtxExELeft    : ('a vartype, 'm vartype) proof_ctx * 'm s vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxExERight   : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, ('m s) vartype) proof_ctx
 
-  and 'm proof_zipper = 'm proof_ctx * 'm proof
-  and proof_zipper_any = Z : 'm vartype proof_zipper -> proof_zipper_any
+  and ('a, 'm) proof_zipper = ('a, 'm) proof_ctx * 'm proof
+  and 'a proof_zipper_any = Z : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any
 
 
-  val get_ctx    : 'm vartype proof_zipper -> 'm vartype proof_ctx
-  val get_pf     : 'm vartype proof_zipper -> 'm vartype proof
-  val go_up      : 'm vartype proof_zipper -> proof_zipper_any option 
-  val goto_root  : 'm vartype proof_zipper -> proof_zipper_any
-  val go_down    : 'm vartype proof_zipper -> proof_zipper_any option
-  val go_left    : 'm vartype proof_zipper -> proof_zipper_any option
-  val go_right   : 'm vartype proof_zipper -> proof_zipper_any option
-  val first_hole : 'm vartype proof_zipper -> proof_zipper_any option 
-  val next_after : 'm vartype proof_zipper -> proof_zipper_any option 
-  val next_hole  : 'm vartype proof_zipper -> proof_zipper_any option
-  val to_goal    : 'm vartype proof_zipper -> proof_zipper_any
-  val goal       : 'm vartype proof_zipper -> ('m vartype hole_env * 'm vartype F.formula) option
-  val qed        : proof_zipper_any  -> theorem_any
-  val pp_print_proof_zipper : Format.formatter -> proof_zipper_any -> unit
+  val get_ctx    : ('a vartype, 'm vartype) proof_zipper -> ('a vartype, 'm vartype) proof_ctx
+  val get_pf     : ('a vartype, 'm vartype) proof_zipper -> 'm vartype proof
+  val go_up      : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option 
+  val goto_root  : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any
+  val go_down    : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option
+  val go_left    : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option
+  val go_right   : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option
+  val first_hole : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option 
+  val next_after : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option 
+  val next_hole  : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any option
+  val to_goal    : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any
+  val goal       : ('a vartype, 'm vartype) proof_zipper -> ('m vartype hole_env * 'm vartype F.formula) option
+  val qed        : 'a vartype proof_zipper_any  -> 'a vartype theorem
+  val pp_print_proof_zipper : Format.formatter -> 'a vartype proof_zipper_any -> unit
 
 end

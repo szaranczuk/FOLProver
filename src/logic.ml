@@ -7,7 +7,7 @@ module Theorem (L : Language) (F : module type of Formulas(L)) = struct
 
     (* TODO: Efficient environment *)
     type 'm env = (string * 'm F.formula) list * (string * 'm) list
-    and env_any = Z : 'm vartype env -> env_any
+    type env_any = Env : 'm vartype env -> env_any
   
     type 'm theorem = 'm env * 'm F.formula
     type theorem_any = Th : 'm vartype theorem -> theorem_any
@@ -189,6 +189,25 @@ module Logic (T : Theory) = struct
       let (base_env', f') = move_variable_to_z_and_up base_env f name in
       ((thms', base_env'), f')
   
+    (*type ('a, 'm) proof = ('a, 'm) proof_tactic
+    and (_, _) proof_tactic = 
+    | Theorem    : 'm vartype theorem -> ('a vartype, 'm vartype) proof_tactic
+    | Hole       : 'm vartype hole_env * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_tactic
+    | Generalize : string * ('a vartype, 'm s vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    | Specialize : ('a vartype, 'm vartype) proof * 'm vartype F.term -> ('a vartype, 'm vartype) proof_tactic
+    | ImpI       : ('a vartype, 'm vartype) proof * string -> ('a vartype, 'm vartype) proof_tactic
+    | ImpE       : ('a vartype, 'm vartype) proof * ('a vartype, 'm vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    | BotE       : ('a vartype, 'm vartype) proof * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_tactic
+    | TopI       : ('a vartype, 'm vartype) proof_tactic
+    | ConjI      : ('a vartype, 'm vartype) proof * ('a vartype, 'm vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    | ConjELeft  : ('a vartype, 'm vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    | ConjERight : ('a vartype, 'm vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    | DisjILeft  : ('a vartype, 'm vartype) proof * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_tactic
+    | DisjIRight : ('a vartype, 'm vartype) proof * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_tactic
+    | DisjE      : ('a vartype, 'm vartype) proof * ('a vartype, 'm vartype) proof * ('a vartype, 'm vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    | ExI        : string * ('a vartype, 'm vartype) proof * 'm s vartype F.formula * 'm vartype F.term -> ('a vartype, 'm vartype) proof_tactic
+    | ExE        : ('a vartype, 'm vartype) proof * ('a vartype, 'm s vartype) proof -> ('a vartype, 'm vartype) proof_tactic
+    and 'a proof_any = Pf : ('a vartype, 'm vartype) proof -> 'a proof_any*)
     type 'm proof = 'm proof_tactic
     and _ proof_tactic = 
     | Theorem    : 'm vartype theorem -> 'm vartype proof_tactic
@@ -316,34 +335,34 @@ module ProofZipper(T : Theory) = struct
   open T
   open Logic(T)
 
-  type _ proof_ctx = 
-  | Root
-  | CtxGeneralize : 'm vartype proof_ctx * string -> ('m s) vartype proof_ctx
-  | CtxSpecialize : 'm vartype proof_ctx * 'm vartype F.term -> 'm vartype proof_ctx
-  | CtxImpI       : 'm vartype proof_ctx * string -> 'm vartype proof_ctx
-  | CtxImpELeft   : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxImpERight  : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxBotE       : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
-  | CtxConjILeft  : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxConjIRight : 'm vartype proof_ctx * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxConjELeft  : 'm vartype proof_ctx -> 'm vartype proof_ctx
-  | CtxConjERight : 'm vartype proof_ctx -> 'm vartype proof_ctx
-  | CtxDisjILeft  : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
-  | CtxDisjIRight : 'm vartype proof_ctx * 'm vartype F.formula -> 'm vartype proof_ctx
-  | CtxDisjEFirst : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxDisjESecond : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxDisjEThird : 'm vartype proof_ctx * 'm vartype proof * 'm vartype proof -> 'm vartype proof_ctx
-  | CtxExI        : 'm vartype proof_ctx * string * 'm s vartype F.formula * 'm vartype F.term -> 'm vartype proof_ctx
-  | CtxExELeft    : 'm vartype proof_ctx * 'm s vartype proof -> 'm vartype proof_ctx
-  | CtxExERight   : 'm vartype proof_ctx * 'm vartype proof -> ('m s) vartype proof_ctx
+  type (_, _) proof_ctx = 
+  | Root          : ('a, 'a) proof_ctx
+  | CtxGeneralize : ('a vartype, 'm vartype) proof_ctx * string -> ('a vartype, ('m s) vartype) proof_ctx
+  | CtxSpecialize : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.term -> ('a vartype, 'm vartype) proof_ctx
+  | CtxImpI       : ('a vartype, 'm vartype) proof_ctx * string -> ('a vartype, 'm vartype) proof_ctx
+  | CtxImpELeft   : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxImpERight  : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxBotE       : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjILeft  : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjIRight : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjELeft  : ('a vartype, 'm vartype) proof_ctx -> ('a vartype, 'm vartype) proof_ctx
+  | CtxConjERight : ('a vartype, 'm vartype) proof_ctx -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjILeft  : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjIRight : ('a vartype, 'm vartype) proof_ctx * 'm vartype F.formula -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjEFirst : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjESecond : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxDisjEThird : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof * 'm vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxExI        : ('a vartype, 'm vartype) proof_ctx * string * 'm s vartype F.formula * 'm vartype F.term -> ('a vartype, 'm vartype) proof_ctx
+  | CtxExELeft    : ('a vartype, 'm vartype) proof_ctx * 'm s vartype proof -> ('a vartype, 'm vartype) proof_ctx
+  | CtxExERight   : ('a vartype, 'm vartype) proof_ctx * 'm vartype proof -> ('a vartype, ('m s) vartype) proof_ctx
 
-  and 'm proof_zipper = 'm proof_ctx * 'm proof
-  and proof_zipper_any = Z : 'm vartype proof_zipper -> proof_zipper_any
+  and ('a, 'm) proof_zipper = ('a, 'm) proof_ctx * 'm proof
+  and 'a proof_zipper_any = Z : ('a vartype, 'm vartype) proof_zipper -> 'a vartype proof_zipper_any
 
-  let get_ctx ((ctx, _) : 'm vartype proof_zipper) : 'm vartype proof_ctx = ctx
-  let get_pf  ((_, pf) : 'm vartype proof_zipper) : 'm vartype proof = pf
+  let get_ctx ((ctx, _) : ('a, 'm vartype) proof_zipper) : ('a, 'm vartype) proof_ctx = ctx
+  let get_pf  ((_, pf) : ('a, 'm vartype) proof_zipper) = pf
 
-  let go_up : type m. m vartype proof_zipper -> proof_zipper_any option = fun (ctx, pf) ->
+  let go_up : type a m. (a, m vartype) proof_zipper -> (a proof_zipper_any) option = fun (ctx, pf) ->
     match ctx with
     | Root -> None
     | CtxGeneralize (ctx', x) -> Some (Z (ctx', Generalize (x, pf)))
@@ -365,12 +384,12 @@ module ProofZipper(T : Theory) = struct
     | CtxExELeft (ctx', pf2) -> Some (Z (ctx', ExE (pf, pf2)))
     | CtxExERight (ctx', pf1) -> Some (Z (ctx', ExE (pf1, pf)))
 
-  let rec goto_root : type m. m vartype proof_zipper -> proof_zipper_any = fun z ->
+  let rec goto_root : type a m. (a vartype, m vartype) proof_zipper -> a vartype proof_zipper_any = fun z ->
     match go_up z with
     | None -> Z z
     | Some (Z z') -> goto_root z'
     
-  let go_down ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
+  let go_down ((ctx, pf) : ('a, 'm vartype) proof_zipper) : 'a proof_zipper_any option =
     match pf_tree pf with
     | Theorem _ | Hole _ | TopI -> None
     | Generalize (x, pf) -> Some (Z (CtxGeneralize (ctx, x), pf))
@@ -387,7 +406,7 @@ module ProofZipper(T : Theory) = struct
     | DisjE (pf1, pf2, pf3) -> Some (Z (CtxDisjEFirst (ctx, pf2, pf3), pf1))
     | ExE (pf1, pf2) -> Some (Z (CtxExELeft (ctx, pf2), pf1))
     
-  let go_left ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
+  let go_left ((ctx, pf) : ('a, 'm vartype) proof_zipper) : 'a proof_zipper_any option =
     match pf_tree pf with
     | ImpE (pf1, pf2) -> Some (Z (CtxImpELeft (ctx, pf2), pf1))
     | ConjI (pf1, pf2) -> Some (Z (CtxConjILeft (ctx, pf2), pf1))
@@ -395,7 +414,7 @@ module ProofZipper(T : Theory) = struct
     | ExE (pf1, pf2) -> Some (Z (CtxExELeft (ctx, pf2), pf1))
     | _ -> None
 
-  let go_right ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
+  let go_right ((ctx, pf) : ('a, 'm vartype) proof_zipper) : 'a proof_zipper_any option =
     match pf_tree pf with
     | ImpE (pf1, pf2) -> Some (Z (CtxImpERight (ctx, pf1), pf2))
     | ConjI (pf1, pf2) -> Some (Z (CtxConjIRight (ctx, pf1), pf2))
@@ -404,7 +423,7 @@ module ProofZipper(T : Theory) = struct
     | _ -> None
 
 
-  let rec next_after : type m. m vartype proof_zipper -> proof_zipper_any option = fun z ->
+  let rec next_after : type a m. (a vartype, m vartype) proof_zipper -> a vartype proof_zipper_any option = fun z ->
     let (ctx, pf) = z in
     match ctx with
     | Root -> None
@@ -421,7 +440,7 @@ module ProofZipper(T : Theory) = struct
         | Some (Z parent) -> next_after parent
         end
 
-  and first_hole : type m. m vartype proof_zipper -> proof_zipper_any option = fun z ->
+  and first_hole : type a m. (a vartype, m vartype) proof_zipper -> a vartype proof_zipper_any option = fun z ->
     match get_pf z with
     | Hole _ -> Some (Z z)
     | _ ->
@@ -434,27 +453,32 @@ module ProofZipper(T : Theory) = struct
             end
         end
 
-  let next_hole ((ctx, pf) : 'm vartype proof_zipper) : proof_zipper_any option =
+  let next_hole ((ctx, pf) : ('a, 'm vartype) proof_zipper) : 'a proof_zipper_any option =
     match next_after (ctx, pf) with
     | None -> None
     | Some (Z z) -> first_hole z
   
-  let to_goal (zipper : 'm vartype proof_zipper) : proof_zipper_any =
+  let to_goal (zipper : ('a, 'm vartype) proof_zipper) : 'a proof_zipper_any =
     match first_hole zipper with
     | Some ret -> ret
     | None -> Z zipper
     
-  let goal (zipper : 'm vartype proof_zipper) : ('m vartype hole_env * 'm vartype F.formula) option =
+  let goal (zipper : ('a, 'm vartype) proof_zipper) : ('m vartype hole_env * 'm vartype F.formula) option =
     match get_pf zipper with
     | Hole (env, f) -> Some (env, f)
     | _ -> None
     
-  let qed (zipper : proof_zipper_any) : theorem_any = let Z zipper = zipper in 
-    match goto_root zipper with
-    | Z (Root, pf) -> Th (proof_to_theorem pf)
-    | _ -> failwith "qed, goto_root failed"
+  let pf_from_root : type a. a vartype proof_zipper_any -> a vartype proof option = fun (Z pf) ->
+    match pf with
+    | (Root, pf) -> Some pf
+    | _ -> None
+    
+  let qed (zipper : 'a proof_zipper_any) : 'a theorem = let Z zipper = zipper in 
+    match pf_from_root (goto_root zipper) with
+    | Some pf -> (proof_to_theorem pf)
+    | None -> failwith "qed, goto_root failed"
 
-    let pp_print_proof_zipper (fmtr : Format.formatter) (Z pf : proof_zipper_any) : unit =
+    let pp_print_proof_zipper (fmtr : Format.formatter) (Z pf : 'a proof_zipper_any) : unit =
       match goal pf with
       | None -> Format.pp_print_string fmtr "No more subgoals"
       | Some(env, f) ->

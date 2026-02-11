@@ -7,9 +7,9 @@ module ProverAPI(T : Theory) : sig
   module Kernel : module type of ProverKernel(T)
   module PZ : module type of ProofZipper(T)
 
-  type interactive_proof = PZ.proof_zipper_any
+  type interactive_proof = IP : 'a Nat.vartype proof_zipper_any -> interactive_proof
 
-  val proof : string list -> (string * formula) list -> formula -> proof_zipper_any
+  val proof : string list -> (string * formula) list -> formula -> interactive_proof
 
   val exact : string -> interactive_proof -> interactive_proof
   val apply : string -> interactive_proof -> interactive_proof
@@ -34,4 +34,6 @@ module ProverAPI(T : Theory) : sig
 
   val intro : string -> interactive_proof -> interactive_proof
   val have_axiom : T.axiom -> string -> interactive_proof -> interactive_proof
+
+  val pp_print_interactive_proof : Format.formatter -> interactive_proof -> unit
 end

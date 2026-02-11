@@ -68,7 +68,7 @@ let col = "=(y, x)"
 
 let pf = proof ["x"; "y"] [("h1", as1)] col
 
-let pf2 = proof [] [("h1", "∀x. =(x, 0)")] "=(1, 0)"
+let pf2 = proof [] [("h1", "∀x. =(x, 0)")] "⊥"
 let pf3 = proof [] [] "∀x. ∃y. =(x, y)"
   |> intro "x"
   |> use "x"

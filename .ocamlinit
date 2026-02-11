@@ -7,7 +7,9 @@ open Logic;;
 open Prover;;
 open Theorem(Peano.L)(Peano.F)
 open ProofZipper(Peano)
+open ProverAPI
 
 #install_printer Peano.F.pp_print_formula;;
 #install_printer pp_print_theorem;;
 #install_printer pp_print_proof_zipper;;
+#install_printer pp_print_interactive_proof;;
