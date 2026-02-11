@@ -238,12 +238,11 @@ module Logic (T : Theory) = struct
       | Some f -> Some (f, (env, f))
   
     let assumption_union (env1 : 'm vartype env) (env2 : 'm vartype env) : 'm vartype env = 
-      let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ e22)
+      let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ (List.fold_left (fun acc x -> List.filter ((<>) x) acc) e22 e12))
 
     let assumption_subtract (env : 'm vartype env) (f : 'm vartype F.formula) : 'm vartype env = 
       let (e1, e2) = env in (List.filter (fun (_, g) -> g <> f) e1, e2)
-    
-    
+
     let rec proof_to_theorem : type m. m vartype proof -> m vartype theorem = fun pf ->
       match pf_tree pf with
       | Theorem th -> (th_assumptions th, th_consequence th)
@@ -262,7 +261,7 @@ module Logic (T : Theory) = struct
       | ImpI (pf, name) -> let th = proof_to_theorem pf in let env = th_assumptions th in
         begin match get_assumption env name with
         | None -> failwith "ImpI"
-        | Some f -> (env, Imp(f, th_consequence th))
+        | Some f -> (assumption_subtract env f, Imp(f, th_consequence th))
         end
       | ImpE (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
         begin match th_consequence th1, th_consequence th2 with
@@ -317,7 +316,9 @@ module Logic (T : Theory) = struct
           then 
             failwith "ExE: Variable is free in the context"
           else
-            (down_env delta, F.down_formula g)
+            let delta = down_env delta in
+            let g = F.down_formula g in
+            (assumption_union (th_assumptions th1) delta, g)
         | _ -> failwith "ExE: Formula not in Exists(...) form"
         end
         
@@ -465,7 +466,7 @@ module ProofZipper(T : Theory) = struct
       begin match next_hole zipper with
       | Some ret -> ret
       | None -> Z zipper
-      end
+    end
     
   let goal (zipper : ('a, 'm vartype) proof_zipper) : ('m vartype hole_env * 'm vartype F.formula) option =
     match get_pf zipper with

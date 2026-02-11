@@ -106,3 +106,15 @@ let pf4 = proof ["x"] [
   |> exact_assm "one"
   |> exact_assm "h2"
   
+let pf5 = proof ["x"] ["h1", "∃y. =(x, S(y))"] "=(x, 0) → ⊥"
+  |> have "h1" "x_is_succ"
+  |> have_axiom (Peano.zero_not_succ "y") "zero_not_y_succ"
+  |> intro "x_eq_zero"
+  |> apply_assm "zero_not_y_succ"
+  |> have_axiom (Peano.eq_trans "0" "x" "S(y)") "h2"
+  |> apply_assm "h2"
+  |> split
+  |> have_axiom (Peano.eq_symm "x" "0") "h3"
+  |> exact_assm "h3"
+  |> exact_assm "x_eq_zero"
+  |> exact_assm "x_is_succ"
