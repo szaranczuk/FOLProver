@@ -17,7 +17,7 @@ module ProverKernel(T : Theory) = struct
     
   let rec aux_apply (env : 'm vartype hole_env) (phi : 'm vartype F.formula) (f : 'm vartype F.formula) (f_pf : 'm vartype proof) ((ctx, pf) : ('a, 'm vartype) proof_zipper) =
     match f with
-    | f when f = phi -> (ctx, f_pf)
+    | f when F.alpha_equiv f phi -> (ctx, f_pf)
     | Bot -> (ctx, BotE (f_pf, phi))
     | Imp(a, b) -> 
         let newpf_node = ImpE(f_pf, new_proof env a) in

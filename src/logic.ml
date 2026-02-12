@@ -157,6 +157,8 @@ module Logic (T : Theory) = struct
     let empty_hole_env = ([], empty_env)
     let print_env_of_hole_env (env : 'm vartype hole_env) : 'm vartype F.print_env = fun x -> variable_name (snd env) x |> Option.get
     let variable_env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = snd env
+
+    let variable_hole_env_of_hole_env (env : 'm vartype hole_env) : 'm vartype hole_env = ([], snd env)
       
     let env_of_hole_env (env : 'm vartype hole_env) : 'm vartype env = (List.map (fun (name, th) -> (name, th_consequence th)) (fst env), snd env |> env_variables_to_list)
     let add_assumption_hole (env : 'm vartype hole_env) (name : string) (f : 'm vartype F.formula) : 'm vartype hole_env = 
@@ -241,7 +243,7 @@ module Logic (T : Theory) = struct
       let (e11, e12), (e21, e22) = env1, env2 in (e11 @ e21, e12 @ (List.fold_left (fun acc x -> List.filter ((<>) x) acc) e22 e12))
 
     let assumption_subtract (env : 'm vartype env) (f : 'm vartype F.formula) : 'm vartype env = 
-      let (e1, e2) = env in (List.filter (fun (_, g) -> g <> f) e1, e2)
+      let (e1, e2) = env in (List.filter (fun (_, g) -> f <> g) e1, e2)
 
     let rec proof_to_theorem : type m. m vartype proof -> m vartype theorem = fun pf ->
       match pf_tree pf with
@@ -265,7 +267,7 @@ module Logic (T : Theory) = struct
         end
       | ImpE (pf1, pf2) -> let th1 = proof_to_theorem pf1 in let th2 = proof_to_theorem pf2 in
         begin match th_consequence th1, th_consequence th2 with
-        | Imp(a, b), c when a = c -> (assumption_union (th_assumptions th1) (th_assumptions th2), b)
+        | Imp(a, b), c when F.alpha_equiv a c -> (assumption_union (th_assumptions th1) (th_assumptions th2), b)
         | _ -> failwith "ImpE"
         end
       | BotE (pf, f) -> let th = proof_to_theorem pf in 

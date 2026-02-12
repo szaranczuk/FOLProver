@@ -10,6 +10,13 @@ module ProverAPI(T : Theory) = struct
   
   type formula = string
   type interactive_proof = IP : 'a Nat.vartype PZ.proof_zipper_any -> interactive_proof
+  type loc_thm = formula * interactive_proof
+
+  let loc_thm_validate env thm =
+    let (f, IP pf) = thm in
+    try 
+      (Parser.parse_formula_env_exn env f |> T.F.string_of_formula_raw) = (th_consequence (PZ.qed pf) |> T.F.string_of_formula_raw)
+    with _ -> failwith ("Proof of theorem is not valid")
 
   let proof (fv : string list) (assumptions : (string * formula) list) (consequence : formula) : interactive_proof =
     let (Env env) = List.fold_left (fun (Env env) name -> Env (add_variable env name)) (Env empty_env) fv in
@@ -25,6 +32,15 @@ module ProverAPI(T : Theory) = struct
 
   let exact_assm assm_name (IP pf) = IP (Kernel.apply_assm assm_name pf)
   let apply_assm assm_name pf = exact_assm assm_name pf
+  
+  (* TODO: Think how to do it better *)
+  let apply_thm (th : loc_thm) (IP (PZ.Z pf)) = let (env, _) = PZ.goal pf |> Option.get in
+    if loc_thm_validate (variable_env_of_hole_env env) th then
+      let f = Parser.parse_formula_env_exn (variable_env_of_hole_env env) (fst th) in
+      let fthm = debug_create_theorem [] (variable_env_of_hole_env env |> env_variables_to_list) f in
+      IP (Kernel.apply_thm fthm pf)
+    else failwith "Given proof is not a correct proof for the given formula"
+
   
   let specialize_assm assm_name t (IP (PZ.Z pf)) = let (env, _) = PZ.goal pf |> Option.get in
     let t = Parser.parse_term_env_exn (variable_env_of_hole_env env) t in

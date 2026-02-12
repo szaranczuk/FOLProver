@@ -59,6 +59,7 @@ module Formulas (_ : Language) : sig
     val subst_up : ('m vartype -> 'm s vartype term) -> 'm vartype formula -> 'm s vartype formula
     val up_formula : 'm vartype formula -> 'm s vartype formula
     val down_formula : 'm s vartype formula -> 'm vartype formula
+    val alpha_equiv : 'm vartype formula -> 'm vartype formula -> bool
 
     type 'm print_env = 'm -> string
 

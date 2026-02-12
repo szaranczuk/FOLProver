@@ -158,6 +158,48 @@ module Formulas (L : Language) = struct
         | VType Z -> failwith "formula down: free variable occurs"
         | VType (S v) -> Var (VType v)
       in subst_down pi f
+
+    let rec eq_nat_s : type a b. a s -> b s -> bool = fun x y ->
+      match x, y with
+      | Z, Z -> true
+      | S x, S y -> eq_nat_s x y
+      | _ -> false
+
+    let eq_var : type a b. a vartype -> b vartype -> bool = fun (VType x) (VType y) ->
+      eq_nat_s x y
+
+    let eq_funsym : type a b. a nat_s funsym -> b nat_s funsym -> bool = fun f1 f2 ->
+      string_of_funsym f1 = string_of_funsym f2 && funsym_arity f1 = funsym_arity f2
+
+    let eq_relsym : type a b. a nat_s relsym -> b nat_s relsym -> bool = fun r1 r2 ->
+      string_of_relsym r1 = string_of_relsym r2 && relsym_arity r1 = relsym_arity r2
+
+    let rec alpha_equiv_terms : type m a b. (m vartype term, a) natlist -> (m vartype term, b) natlist -> bool =
+      fun xs ys ->
+      match xs, ys with
+      | Nil, Nil -> true
+      | Cons (x, xs), Cons (y, ys) -> alpha_equiv_term x y && alpha_equiv_terms xs ys
+      | _, _ -> false
+
+    and alpha_equiv_term : type m. m vartype term -> m vartype term -> bool = fun t1 t2 ->
+      match t1, t2 with
+      | Var x, Var y -> eq_var x y
+      | Fun (f1, xs1), Fun (f2, xs2) -> eq_funsym f1 f2 && alpha_equiv_terms xs1 xs2
+      | _ -> false
+
+    and alpha_equiv : type m. m vartype formula -> m vartype formula -> bool = fun f1 f2 ->
+      match f1, f2 with
+      | Top, Top | Bot, Bot -> true
+      | And (a1, b1), And (a2, b2)
+      | Or (a1, b1), Or (a2, b2)
+      | Imp (a1, b1), Imp (a2, b2) ->
+          alpha_equiv a1 a2 && alpha_equiv b1 b2
+      | Forall (_, g1), Forall (_, g2)
+      | Exists (_, g1), Exists (_, g2) ->
+          alpha_equiv g1 g2
+      | Rel (r1, xs1), Rel (r2, xs2) ->
+          eq_relsym r1 r2 && alpha_equiv_terms xs1 xs2
+      | _ -> false
     
     type 'm print_env = 'm -> string
   

@@ -9,6 +9,7 @@ module ProverAPI(T : Theory) : sig
   open Theorem(T.L)(T.F)
 
   type interactive_proof = IP : 'a Nat.vartype proof_zipper_any -> interactive_proof
+  type loc_thm = formula * interactive_proof
 
   val proof : string list -> (string * formula) list -> formula -> interactive_proof
 
@@ -16,6 +17,7 @@ module ProverAPI(T : Theory) : sig
   val apply : string -> interactive_proof -> interactive_proof
   val exact_assm : string -> interactive_proof -> interactive_proof
   val apply_assm : string -> interactive_proof -> interactive_proof
+  val apply_thm : loc_thm -> interactive_proof -> interactive_proof
   
   val specialize_assm : string -> string -> interactive_proof -> interactive_proof
   val specialize_at_assm : string -> string -> string -> interactive_proof -> interactive_proof
